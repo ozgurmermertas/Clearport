@@ -67,7 +67,7 @@ export function KervanApp() {
           {address ? (
             <span className="mono rounded-full bg-ink-900 px-3 py-1.5 text-xs text-white">{short(address)}</span>
           ) : (
-            <button className="btn btn-dark" onClick={connect}>Freighter'ı bağla</button>
+            <button className="btn btn-dark" onClick={connect}>Cüzdanı bağla</button>
           )}
         </div>
       </header>
@@ -134,7 +134,7 @@ function Home({
               {address ? (
                 <button className="btn btn-primary" onClick={onNew}>Yeni sipariş başlat</button>
               ) : (
-                <button className="btn btn-primary" onClick={onConnect}>Freighter'ı bağla ve başla</button>
+                <button className="btn btn-primary" onClick={onConnect}>Cüzdanı bağla ve başla</button>
               )}
             </div>
           </div>

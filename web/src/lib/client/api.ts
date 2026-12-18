@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  getAddress,
-  isConnected,
-  requestAccess,
-  signTransaction,
-} from "@stellar/freighter-api";
+import { currentAddress, signXdr } from "./wallet";
 import type { AgentReport, Order } from "@/lib/agent/types";
 
 export type PublicConfig = {
@@ -45,26 +40,7 @@ async function json<T>(res: Response): Promise<T> {
 
 export const getConfig = () => fetch("/api/config").then((r) => json<PublicConfig>(r));
 
-// ---------- Cüzdan ----------
-
-export async function connectWallet(): Promise<string> {
-  const c = await isConnected();
-  if (!c.isConnected) {
-    throw new Error("Freighter bulunamadı. Tarayıcıya Freighter eklentisini kurun ve testnet'e geçin.");
-  }
-  const res = await requestAccess();
-  if (res.error) throw new Error(String(res.error.message ?? res.error));
-  return res.address;
-}
-
-export async function currentAddress(): Promise<string | null> {
-  try {
-    const res = await getAddress();
-    return res.address || null;
-  } catch {
-    return null;
-  }
-}
+export { connectWallet, currentAddress, disconnectWallet } from "./wallet";
 
 // ---------- Trustless Work ----------
 
@@ -97,19 +73,15 @@ export async function runEscrowTx(
   const active = await currentAddress();
   if (active && active !== signer) {
     throw new Error(
-      `Bu adımı ${short(signer)} imzalamalı. Freighter'da şu an ${short(active)} seçili; hesabı değiştirip tekrar deneyin.`,
+      `Bu adımı ${short(signer)} imzalamalı. cüzdanda şu an ${short(active)} seçili; hesabı değiştirip tekrar deneyin.`,
     );
   }
   const prepared = await twAction(action, payload);
   if (!prepared.unsignedTransaction) {
     throw new Error(prepared.message ?? "Trustless Work imzasız işlem döndürmedi");
   }
-  const signed = await signTransaction(prepared.unsignedTransaction, {
-    networkPassphrase,
-    address: signer,
-  });
-  if (signed.error) throw new Error(`İmza reddedildi: ${String(signed.error.message ?? signed.error)}`);
-  const sent = await twAction("send", { signedXdr: signed.signedTxXdr });
+  const signedXdr = await signXdr(prepared.unsignedTransaction, networkPassphrase, signer);
+  const sent = await twAction("send", { signedXdr });
   if (sent.status && sent.status !== "SUCCESS") {
     throw new Error(sent.message ?? "İşlem ağda başarısız oldu");
   }
@@ -131,13 +103,12 @@ export async function addUsdcTrustline(address: string, networkPassphrase: strin
       body: JSON.stringify({ action: "build", address }),
     }),
   );
-  const signed = await signTransaction(built.xdr, { networkPassphrase, address });
-  if (signed.error) throw new Error(`İmza reddedildi: ${String(signed.error.message ?? signed.error)}`);
+  const signedXdr = await signXdr(built.xdr, networkPassphrase, address);
   const res = await json<{ hash: string }>(
     await fetch("/api/trustline", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "submit", signedXdr: signed.signedTxXdr }),
+      body: JSON.stringify({ action: "submit", signedXdr }),
     }),
   );
   return res.hash;

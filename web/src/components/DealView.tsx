@@ -80,7 +80,7 @@ export function DealView({
 
   // ---- 1. Escrow kurulumu ----
   async function deploy() {
-    const res = await step("Escrow oluşturuluyor: Freighter'da imzalayın…", () =>
+    const res = await step("Escrow oluşturuluyor: cüzdanda imzalayın…", () =>
       tx(
         "deploy",
         {
@@ -115,7 +115,7 @@ export function DealView({
   }
 
   async function fund() {
-    const res = await step("Escrow fonlanıyor: Freighter'da imzalayın…", () =>
+    const res = await step("Escrow fonlanıyor: cüzdanda imzalayın…", () =>
       tx("fund", { contractId: deal.contractId, signer: roles.buyer, amount: totalOnChain }, roles.buyer),
     );
     if (res) update((d) => (d.funded = true), `${totalOnChain} USDC escrow'a kilitlendi`);
