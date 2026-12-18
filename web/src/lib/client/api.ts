@@ -114,6 +114,25 @@ export async function addUsdcTrustline(address: string, networkPassphrase: strin
   return res.hash;
 }
 
+export async function swapXlmToUsdc(address: string, networkPassphrase: string): Promise<string> {
+  const built = await json<{ xdr: string }>(
+    await fetch("/api/trustline", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "buildSwap", address }),
+    }),
+  );
+  const signedXdr = await signXdr(built.xdr, networkPassphrase, address);
+  const res = await json<{ hash: string }>(
+    await fetch("/api/trustline", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "submit", signedXdr }),
+    }),
+  );
+  return res.hash;
+}
+
 // ---------- Belge Ajanı ----------
 
 export async function fetchDemoFile(name: string): Promise<File> {

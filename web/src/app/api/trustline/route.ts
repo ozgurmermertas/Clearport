@@ -14,9 +14,12 @@ import { config } from "@/lib/server/config";
  * Cüzdan yardımcısı:
  *  GET  ?address=G...                 -> XLM / USDC bakiyesi ve trustline durumu (Horizon)
  *  POST {action:"build", address}     -> USDC trustline için imzasız işlem (XDR)
- *  POST {action:"submit", signedXdr}  -> imzalı trustline işlemini ağa gönderir
- * Gönderim yalnızca tek bir USDC changeTrust işlemine izin verir.
+ *  POST {action:"buildSwap", address}  -> testnet borsasında XLM -> 20 USDC takası için imzasız işlem
+ *  POST {action:"submit", signedXdr}  -> imzalı işlemi ağa gönderir
+ * Gönderim yalnızca tek bir USDC trustline işlemine ya da hesabın kendisine
+ * USDC getiren tek bir XLM->USDC takasına izin verir.
  */
+const SWAP_USDC = "20";
 const HORIZON = process.env.HORIZON_URL?.trim() || "https://horizon-testnet.stellar.org";
 const usdc = () => new Asset("USDC", config.usdcIssuer);
 const server = () => new rpc.Server(config.rpcUrl);
@@ -66,16 +69,60 @@ export async function POST(request: Request) {
       return Response.json({ xdr: tx.toXDR() });
     }
 
+    if (body.action === "buildSwap") {
+      const address = String(body.address ?? "");
+      if (!StrKey.isValidEd25519PublicKey(address)) {
+        return Response.json({ error: "Geçerli bir G... adresi girin" }, { status: 400 });
+      }
+      const q = new URLSearchParams({
+        destination_asset_type: "credit_alphanum4",
+        destination_asset_code: "USDC",
+        destination_asset_issuer: config.usdcIssuer,
+        destination_amount: SWAP_USDC,
+        source_assets: "native",
+      });
+      const res = await fetch(`${HORIZON}/paths/strict-receive?${q}`, { cache: "no-store" });
+      const data = (await res.json()) as { _embedded?: { records?: { source_amount: string }[] } };
+      const best = data._embedded?.records?.[0];
+      if (!best) throw new Error("Testnet borsasında şu an XLM -> USDC likiditesi bulunamadı");
+      const sendMax = (Number(best.source_amount) * 1.2 + 0.01).toFixed(7); // %20 kayma payı
+      const account = await server().getAccount(address);
+      const tx = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: config.networkPassphrase })
+        .addOperation(
+          Operation.pathPaymentStrictReceive({
+            sendAsset: Asset.native(),
+            sendMax,
+            destination: address,
+            destAsset: usdc(),
+            destAmount: SWAP_USDC,
+            path: [],
+          }),
+        )
+        .setTimeout(300)
+        .build();
+      return Response.json({ xdr: tx.toXDR(), sendMax, usdc: SWAP_USDC });
+    }
+
     if (body.action === "submit") {
       const tx = TransactionBuilder.fromXDR(String(body.signedXdr ?? ""), config.networkPassphrase) as Transaction;
       const ops = tx.operations;
-      const ok =
+      const op = ops[0];
+      const isTrustline =
         ops.length === 1 &&
-        ops[0].type === "changeTrust" &&
-        "line" in ops[0] &&
-        (ops[0].line as Asset).code === "USDC" &&
-        (ops[0].line as Asset).issuer === config.usdcIssuer;
-      if (!ok) return Response.json({ error: "Yalnızca USDC trustline işlemi gönderilebilir" }, { status: 400 });
+        op.type === "changeTrust" &&
+        (op.line as Asset).code === "USDC" &&
+        (op.line as Asset).issuer === config.usdcIssuer;
+      const isSwap =
+        ops.length === 1 &&
+        op.type === "pathPaymentStrictReceive" &&
+        op.destination === tx.source &&
+        op.sendAsset.isNative() &&
+        op.destAsset.code === "USDC" &&
+        op.destAsset.issuer === config.usdcIssuer &&
+        Number(op.sendMax) <= 100;
+      if (!isTrustline && !isSwap) {
+        return Response.json({ error: "Yalnızca USDC trustline veya XLM->USDC takası gönderilebilir" }, { status: 400 });
+      }
 
       const s = server();
       const sent = await s.sendTransaction(tx);

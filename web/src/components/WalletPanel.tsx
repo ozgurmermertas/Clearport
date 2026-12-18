@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { addUsdcTrustline, getWalletStatus, short, type WalletStatus } from "@/lib/client/api";
+import { addUsdcTrustline, getWalletStatus, short, swapXlmToUsdc, type WalletStatus } from "@/lib/client/api";
 
 /** Bağlı cüzdanın testnet hazırlığı: XLM, USDC trustline ve USDC bakiyesi. */
 export function WalletPanel({ address, networkPassphrase }: { address: string; networkPassphrase: string }) {
@@ -27,6 +27,19 @@ export function WalletPanel({ address, networkPassphrase }: { address: string; n
     setError(null);
     try {
       await addUsdcTrustline(address, networkPassphrase);
+      await refresh();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function swap() {
+    setBusy("Testnet borsasında XLM -> 20 USDC takası: cüzdanda imzalayın…");
+    setError(null);
+    try {
+      await swapXlmToUsdc(address, networkPassphrase);
       await refresh();
     } catch (e) {
       setError((e as Error).message);
@@ -85,15 +98,15 @@ export function WalletPanel({ address, networkPassphrase }: { address: string; n
             </button>
           )}
           {status.hasUsdcTrustline && status.usdc === 0 && (
-            <a className="btn btn-primary" href="https://faucet.circle.com" target="_blank" rel="noreferrer">
-              Circle'dan test USDC al ↗
-            </a>
+            <button className="btn btn-primary" onClick={swap} disabled={!!busy}>
+              XLM → 20 USDC çevir (testnet borsası)
+            </button>
           )}
         </div>
       )}
       {status?.hasUsdcTrustline && status.usdc === 0 && (
         <p className="mt-2 text-xs text-ink-500">
-          Faucet'te ağ olarak Stellar Testnet'i seçin ve yukarıdaki adresi yapıştırın, sonra "Yenile"ye basın.
+          Takas Stellar testnet'in kendi borsasında yapılır; birkaç test XLM'i karşılığında 20 test USDC gelir.
         </p>
       )}
       {ready && <p className="mt-3 text-sm font-semibold text-oasis-600">Cüzdan hazır, sipariş başlatabilirsiniz.</p>}
