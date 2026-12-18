@@ -7,6 +7,7 @@ export type MilestoneKey = "production" | "shipment";
 
 export type MilestoneState = {
   key: MilestoneKey;
+  /** Escrow'a yazılan açıklama (oluşturulduğu dilde). */
   title: string;
   shareBps: number;
   amountUsd: number; // gerçek sipariş tutarı
@@ -26,6 +27,8 @@ export type Deal = {
   createdAt: string;
   order: Order;
   proformaHash: string;
+  /** "demo": sunucu demo hesaplarıyla imzalar; "wallet": kullanıcının cüzdanı imzalar. */
+  signMode?: "demo" | "wallet";
   demoMode: boolean;
   roles: {
     buyer: string;

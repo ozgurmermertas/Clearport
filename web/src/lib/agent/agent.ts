@@ -4,6 +4,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { config } from "@/lib/server/config";
 import { crossCheck } from "./check";
 import { extractWithRules, normalizeDate, parseNumber } from "./extract";
+import { AGENT_MSG, type Lang } from "./messages";
 import type { AgentReport, AnalyzedDoc, DocFields, DocType, Order } from "./types";
 
 export type InputFile = { name: string; bytes: Uint8Array };
@@ -123,7 +124,11 @@ function stripUndefined<T extends object>(o: T): Partial<T> {
 }
 
 /** Proforma faturadan sipariş şartlarını (escrow şablonunu) çıkarır. */
-export async function orderFromProforma(file: InputFile): Promise<{ order: Order; sha256: string; engine: string }> {
+export async function orderFromProforma(
+  file: InputFile,
+  lang: Lang = "tr",
+): Promise<{ order: Order; sha256: string; engine: string }> {
+  const N = AGENT_MSG[lang].fieldNames;
   const { docs, engine } = await analyze([file]);
   const f = docs[0].fields;
   const missing: string[] = [];
@@ -131,15 +136,15 @@ export async function orderFromProforma(file: InputFile): Promise<{ order: Order
     if (v === undefined || v === "") missing.push(name);
     return v ?? fallback;
   };
-  const quantity = req(f.quantity, "miktar", 0);
-  const unitPrice = req(f.unitPrice, "birim fiyat", 0);
+  const quantity = req(f.quantity, N.quantity, 0);
+  const unitPrice = req(f.unitPrice, N.unitPrice, 0);
   const order: Order = {
     proformaNo: f.refNo ?? "PI-?",
-    seller: req(f.seller, "satıcı", ""),
+    seller: req(f.seller, N.seller, ""),
     sellerCountry: f.sellerCountry ?? "",
-    buyer: req(f.buyer, "alıcı", ""),
+    buyer: req(f.buyer, N.buyer, ""),
     buyerCountry: f.buyerCountry ?? "",
-    product: req(f.product, "ürün", ""),
+    product: req(f.product, N.product, ""),
     hsCode: f.hsCode ?? "",
     quantity,
     unit: f.unit ?? "pcs",
@@ -149,11 +154,11 @@ export async function orderFromProforma(file: InputFile): Promise<{ order: Order
     incoterm: f.incoterm ?? "",
     portOfLoading: f.portOfLoading ?? "",
     portOfDischarge: f.portOfDischarge ?? "",
-    shipBy: req(f.shipBy, "son sevkiyat tarihi", ""),
+    shipBy: req(f.shipBy, N.shipBy, ""),
     paymentTerms: f.paymentTerms ?? "",
   };
   if (missing.length) {
-    throw new Error(`Proformada şu alanlar bulunamadı: ${missing.join(", ")}`);
+    throw new Error(AGENT_MSG[lang].proformaMissing(missing.join(", ")));
   }
   return { order, sha256: docs[0].sha256, engine };
 }
@@ -163,18 +168,16 @@ export async function checkDocuments(
   mode: "production" | "shipment",
   order: Order,
   files: InputFile[],
+  lang: Lang = "tr",
 ): Promise<AgentReport> {
+  const M = AGENT_MSG[lang];
   const { docs, engine } = await analyze(files);
-  const { findings, onTime } = crossCheck(mode, order, docs);
+  const { findings, onTime } = crossCheck(mode, order, docs, lang);
   const critical = findings.filter((f) => f.severity === "critical").length;
   const warnings = findings.filter((f) => f.severity === "warning").length;
   const verdict = critical > 0 ? "stop" : warnings > 0 ? "review" : "approve";
   const verdictText =
-    verdict === "stop"
-      ? `Onaylamayın: ${critical} kritik tutarsızlık var. Satıcıdan düzeltilmiş belge isteyin.`
-      : verdict === "review"
-        ? `Onaylanabilir ama ${warnings} uyarıyı gözden geçirin.`
-        : "Belgeler tutarlı. Onay önerilir.";
+    verdict === "stop" ? M.verdictStop(critical) : verdict === "review" ? M.verdictReview(warnings) : M.verdictOk();
   const docsHash = combinedHash(docs.map((d) => d.sha256));
   const evidence = `kervan:v1|${mode}|docs=${docsHash}|${verdict}`;
   return {

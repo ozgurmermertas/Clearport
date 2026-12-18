@@ -40,10 +40,14 @@ export function platformKeypair(): Keypair | null {
  * olmasına izin vermez. Bu yüzden demo modunda karşı taraf (alıcı) olarak
  * platform anahtarından türetilen sabit bir adres kullanılır.
  */
-function demoCounterparty(): string | null {
+export function demoKeypair(role: "buyer" | "seller"): Keypair | null {
   if (!config.platformSecret) return null;
-  const seed = createHash("sha256").update(`kervan-demo-buyer:${config.platformSecret}`).digest();
-  return Keypair.fromRawEd25519Seed(seed).publicKey();
+  const seed = createHash("sha256").update(`kervan-demo-${role}:${config.platformSecret}`).digest();
+  return Keypair.fromRawEd25519Seed(seed);
+}
+
+function demoCounterparty(): string | null {
+  return demoKeypair("buyer")?.publicKey() ?? null;
 }
 
 export function publicConfig() {
@@ -51,6 +55,10 @@ export function publicConfig() {
   return {
     platformAddress: kp?.publicKey() ?? null,
     demoCounterparty: demoCounterparty(),
+    demoAccounts:
+      kp && demoKeypair("buyer") && demoKeypair("seller")
+        ? { buyer: demoKeypair("buyer")!.publicKey(), seller: demoKeypair("seller")!.publicKey() }
+        : null,
     networkPassphrase: config.networkPassphrase,
     usdcIssuer: config.usdcIssuer,
     demoScale: config.demoScale,

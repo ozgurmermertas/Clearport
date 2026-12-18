@@ -24,6 +24,7 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   if (!body) return Response.json({ error: "Geçersiz JSON" }, { status: 400 });
 
+  const en = body.lang === "en";
   const amount = Number(body.amountUsdc);
   const country = String(body.country ?? "VN").toUpperCase();
   const fromAddress = String(body.fromAddress ?? "");
@@ -53,15 +54,22 @@ export async function POST(request: Request) {
   return Response.json({
     simulated: true,
     fystack: {
-      wallet: "Fystack MPC cüzdanı (2-of-3 eşik imza)",
+      wallet: en ? "Fystack MPC wallet (2-of-3 threshold signing)" : "Fystack MPC cüzdanı (2-of-3 eşik imza)",
       policies: [
-        { rule: "Hedef adres beyaz listede (Gaian takas adresi)", pass: whitelisted },
-        { rule: `Tutar günlük limit içinde (${DAILY_LIMIT_USDC.toLocaleString("tr-TR")} USDC)`, pass: withinLimit },
-        { rule: "İmza: 3 düğümden en az 2'si onayladı", pass: allowed },
+        { rule: en ? "Destination is whitelisted (Gaian settlement address)" : "Hedef adres beyaz listede (Gaian takas adresi)", pass: whitelisted },
+        {
+          rule: en
+            ? `Amount within daily limit (${DAILY_LIMIT_USDC.toLocaleString("en-US")} USDC)`
+            : `Tutar günlük limit içinde (${DAILY_LIMIT_USDC.toLocaleString("tr-TR")} USDC)`,
+          pass: withinLimit,
+        },
+        { rule: en ? "Signature: at least 2 of 3 nodes approved" : "İmza: 3 düğümden en az 2'si onayladı", pass: allowed },
       ],
       signers: allowed
-        ? ["mpc-node-1: imzaladı", "mpc-node-2: imzaladı", "mpc-node-3: yedekte"]
-        : ["İşlem kural motoru tarafından durduruldu, imza istenmedi"],
+        ? en
+          ? ["mpc-node-1: signed", "mpc-node-2: signed", "mpc-node-3: standby"]
+          : ["mpc-node-1: imzaladı", "mpc-node-2: imzaladı", "mpc-node-3: yedekte"]
+        : [en ? "Blocked by the policy engine, no signature requested" : "İşlem kural motoru tarafından durduruldu, imza istenmedi"],
       allowed,
     },
     gaian: allowed
@@ -72,15 +80,20 @@ export async function POST(request: Request) {
           amountUsdc: amount,
           feeUsdc,
           rate: fx.rate,
-          rateNote: "Örnek kur (simülasyon). Gerçek teklifte Gaian kuru ve ücretleri gösterir.",
+          rateNote: en
+            ? "Illustrative rate (simulation). A real Gaian quote shows the live rate and fees."
+            : "Örnek kur (simülasyon). Gerçek teklifte Gaian kuru ve ücretleri gösterir.",
           fiatCurrency: fx.currency,
           fiatAmount,
           bank: body.bank ?? null,
           timeline: [
-            { at: at(0), text: "Gaian teklifi alındı (kur + ücret sabitlendi)" },
-            { at: at(4), text: "USDC, Gaian takas adresine gönderildi" },
-            { at: at(9), text: "Gaian transferi zincir üstünde doğruladı (tx hash ile)" },
-            { at: at(20), text: `${fx.currency} tedarikçinin banka hesabına yatırıldı` },
+            { at: at(0), text: en ? "Gaian quote received (rate + fee locked)" : "Gaian teklifi alındı (kur + ücret sabitlendi)" },
+            { at: at(4), text: en ? "USDC sent to the Gaian settlement address" : "USDC, Gaian takas adresine gönderildi" },
+            { at: at(9), text: en ? "Gaian verified the transfer on-chain (by tx hash)" : "Gaian transferi zincir üstünde doğruladı (tx hash ile)" },
+            {
+              at: at(20),
+              text: en ? `${fx.currency} credited to the supplier's bank account` : `${fx.currency} tedarikçinin banka hesabına yatırıldı`,
+            },
           ],
         }
       : null,

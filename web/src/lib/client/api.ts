@@ -6,6 +6,7 @@ import type { AgentReport, Order } from "@/lib/agent/types";
 export type PublicConfig = {
   platformAddress: string | null;
   demoCounterparty: string | null;
+  demoAccounts: { buyer: string; seller: string } | null;
   networkPassphrase: string;
   usdcIssuer: string;
   demoScale: number;
@@ -28,7 +29,7 @@ export type PassportView = {
   };
   score: number;
   tier: number;
-  tierName: string;
+  tierName?: string;
   upfrontBps: number;
 };
 
@@ -73,7 +74,7 @@ export async function runEscrowTx(
   const active = await currentAddress();
   if (active && active !== signer) {
     throw new Error(
-      `Bu adımı ${short(signer)} imzalamalı. cüzdanda şu an ${short(active)} seçili; hesabı değiştirip tekrar deneyin.`,
+      `${short(signer)} must sign this step, but ${short(active)} is selected in the wallet. Switch account and retry. / Bu adımı ${short(signer)} imzalamalı; cüzdanda ${short(active)} seçili.`,
     );
   }
   const prepared = await twAction(action, payload);
@@ -133,6 +134,39 @@ export async function swapXlmToUsdc(address: string, networkPassphrase: string):
   return res.hash;
 }
 
+// ---------- Hızlı demo modu (sunucu imzalar, yalnızca testnet) ----------
+
+export type DemoAccount = { address: string; exists: boolean; xlm: number; hasUsdcTrustline: boolean; usdc: number };
+export type DemoStatus = { buyer: DemoAccount; seller: DemoAccount };
+
+export const getDemoStatus = () => fetch("/api/demo").then((r) => json<DemoStatus>(r));
+
+export async function setupDemo(): Promise<{ steps: string[] }> {
+  return json(
+    await fetch("/api/demo", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "setup" }),
+    }),
+  );
+}
+
+export async function runDemoTx(
+  twAction: string,
+  payload: Record<string, unknown>,
+  role: "buyer" | "seller",
+): Promise<{ status?: string; contractId?: string; message?: string }> {
+  const res = await json<{ status?: string; contractId?: string; message?: string }>(
+    await fetch("/api/demo", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "tw", twAction, payload, role }),
+    }),
+  );
+  if (res.status && res.status !== "SUCCESS") throw new Error(res.message ?? "Transaction failed on the network");
+  return res;
+}
+
 // ---------- Belge Ajanı ----------
 
 export async function fetchDemoFile(name: string): Promise<File> {
@@ -141,9 +175,13 @@ export async function fetchDemoFile(name: string): Promise<File> {
   return new File([await res.blob()], name, { type: "application/pdf" });
 }
 
-export async function agentProforma(file: File): Promise<{ order: Order; sha256: string; engine: string }> {
+export async function agentProforma(
+  file: File,
+  lang: "tr" | "en" = "tr",
+): Promise<{ order: Order; sha256: string; engine: string }> {
   const fd = new FormData();
   fd.set("mode", "proforma");
+  fd.set("lang", lang);
   fd.append("files", file);
   return json(await fetch("/api/agent", { method: "POST", body: fd }));
 }
@@ -152,9 +190,11 @@ export async function agentCheck(
   mode: "production" | "shipment",
   order: Order,
   files: File[],
+  lang: "tr" | "en" = "tr",
 ): Promise<AgentReport> {
   const fd = new FormData();
   fd.set("mode", mode);
+  fd.set("lang", lang);
   fd.set("order", JSON.stringify(order));
   files.forEach((f) => fd.append("files", f));
   return json(await fetch("/api/agent", { method: "POST", body: fd }));
@@ -212,6 +252,7 @@ export async function simulatePayout(input: {
   country: string;
   fromAddress?: string;
   bank?: Record<string, string>;
+  lang?: "tr" | "en";
 }): Promise<PayoutResult> {
   return json(
     await fetch("/api/payout", {

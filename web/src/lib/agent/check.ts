@@ -1,4 +1,5 @@
-import { DOC_LABELS, type AnalyzedDoc, type DocType, type Finding, type Order } from "./types";
+import { AGENT_MSG, DOC_LABELS_I18N, type Lang } from "./messages";
+import type { AnalyzedDoc, DocType, Finding, Order } from "./types";
 
 /**
  * Deterministik çapraz kontrol motoru. Belge Ajanı'nın kararı her zaman buradan çıkar:
@@ -40,13 +41,16 @@ function samePlace(a: string | undefined, b: string | undefined): boolean {
   return x === y || x.includes(y) || y.includes(x);
 }
 
-const fmt = (n: number) => n.toLocaleString("tr-TR", { maximumFractionDigits: 2 });
 
 export function crossCheck(
   mode: "production" | "shipment",
   order: Order,
   docs: AnalyzedDoc[],
+  lang: Lang = "tr",
 ): { findings: Finding[]; onTime: boolean | null } {
+  const M = AGENT_MSG[lang];
+  const DOC_LABELS = DOC_LABELS_I18N[lang];
+  const fmt = (n: number) => n.toLocaleString(lang === "en" ? "en-US" : "tr-TR", { maximumFractionDigits: 2 });
   const findings: Finding[] = [];
   const byType = new Map<DocType, AnalyzedDoc>();
   for (const d of docs) if (!byType.has(d.fields.docType)) byType.set(d.fields.docType, d);
@@ -56,8 +60,7 @@ export function crossCheck(
     if (!byType.has(t)) {
       findings.push({
         severity: "critical",
-        title: `${DOC_LABELS[t]} eksik`,
-        detail: `Bu aşamanın onayı için ${DOC_LABELS[t].toLowerCase()} yüklenmeli.`,
+        ...M.missing(DOC_LABELS[t]),
         docs: [t],
       });
     }
@@ -66,8 +69,7 @@ export function crossCheck(
   for (const d of unknown) {
     findings.push({
       severity: "warning",
-      title: "Belge türü tanınamadı",
-      detail: `${d.fileName} bir ticaret belgesi olarak tanınamadı ve kontrole dahil edilmedi.`,
+      ...M.unknownDoc(d.fileName),
       docs: ["unknown"],
     });
   }
@@ -79,8 +81,7 @@ export function crossCheck(
     if (Math.abs(q - order.quantity) > 0.0001) {
       findings.push({
         severity: "critical",
-        title: `Miktar uyuşmuyor: ${DOC_LABELS[d.fields.docType]}`,
-        detail: `Siparişte ${fmt(order.quantity)} ${order.unit}, bu belgede ${fmt(q)} yazıyor (fark: ${fmt(q - order.quantity)}).`,
+        ...M.qty(DOC_LABELS[d.fields.docType], fmt(order.quantity), order.unit, fmt(q), fmt(q - order.quantity)),
         docs: [d.fields.docType],
       });
     }
@@ -92,16 +93,14 @@ export function crossCheck(
     if (inv.unitPrice !== undefined && Math.abs(inv.unitPrice - order.unitPrice) > 0.0001) {
       findings.push({
         severity: "critical",
-        title: "Birim fiyat proformadan farklı",
-        detail: `Proforma: ${order.currency} ${fmt(order.unitPrice)}, fatura: ${order.currency} ${fmt(inv.unitPrice)}.`,
+        ...M.unitPrice(order.currency, fmt(order.unitPrice), fmt(inv.unitPrice)),
         docs: ["commercial_invoice"],
       });
     }
     if (inv.total !== undefined && Math.abs(inv.total - order.total) > 0.01) {
       findings.push({
         severity: "critical",
-        title: "Fatura toplamı escrow tutarından farklı",
-        detail: `Escrow'daki sipariş tutarı ${order.currency} ${fmt(order.total)}, faturada ${order.currency} ${fmt(inv.total)}.`,
+        ...M.total(order.currency, fmt(order.total), fmt(inv.total)),
         docs: ["commercial_invoice"],
       });
     }
@@ -110,8 +109,7 @@ export function crossCheck(
       if (Math.abs(expected - inv.total) > 0.01) {
         findings.push({
           severity: "warning",
-          title: "Faturada hesap hatası",
-          detail: `${fmt(inv.quantity)} × ${fmt(inv.unitPrice)} = ${fmt(expected)} olmalı, faturada ${fmt(inv.total)} yazıyor.`,
+          ...M.math(fmt(inv.quantity), fmt(inv.unitPrice), fmt(expected), fmt(inv.total)),
           docs: ["commercial_invoice"],
         });
       }
@@ -125,16 +123,14 @@ export function crossCheck(
     if (!sameName(d.fields.buyer, order.buyer)) {
       findings.push({
         severity: "critical",
-        title: `Alıcı/consignee farklı: ${DOC_LABELS[t]}`,
-        detail: `Sipariş alıcısı "${order.buyer}", belgede "${d.fields.buyer}". Mal başka birine gönderiliyor olabilir.`,
+        ...M.buyer(DOC_LABELS[t], order.buyer, d.fields.buyer ?? ""),
         docs: [t],
       });
     }
     if (!sameName(d.fields.seller, order.seller)) {
       findings.push({
         severity: "critical",
-        title: `Satıcı/gönderici farklı: ${DOC_LABELS[t]}`,
-        detail: `Sipariş satıcısı "${order.seller}", belgede "${d.fields.seller}".`,
+        ...M.seller(DOC_LABELS[t], order.seller, d.fields.seller ?? ""),
         docs: [t],
       });
     }
@@ -149,8 +145,7 @@ export function crossCheck(
     if (!a.startsWith(b.slice(0, 6)) && !b.startsWith(a.slice(0, 6))) {
       findings.push({
         severity: "warning",
-        title: `GTİP/HS kodu farklı: ${DOC_LABELS[d.fields.docType]}`,
-        detail: `Proforma: ${order.hsCode}, belge: ${hs}. Gümrükte sorun çıkarabilir.`,
+        ...M.hs(DOC_LABELS[d.fields.docType], order.hsCode, hs),
         docs: [d.fields.docType],
       });
     }
@@ -162,16 +157,14 @@ export function crossCheck(
     if (!samePlace(bl.portOfLoading, order.portOfLoading)) {
       findings.push({
         severity: "critical",
-        title: "Yükleme limanı farklı",
-        detail: `Sipariş: ${order.portOfLoading}, konşimento: ${bl.portOfLoading}.`,
+        ...M.pol(order.portOfLoading, bl.portOfLoading ?? ""),
         docs: ["bill_of_lading"],
       });
     }
     if (!samePlace(bl.portOfDischarge, order.portOfDischarge)) {
       findings.push({
         severity: "critical",
-        title: "Varış limanı farklı",
-        detail: `Sipariş: ${order.portOfDischarge}, konşimento: ${bl.portOfDischarge}.`,
+        ...M.pod(order.portOfDischarge, bl.portOfDischarge ?? ""),
         docs: ["bill_of_lading"],
       });
     }
@@ -183,8 +176,7 @@ export function crossCheck(
     if (pl.cartons !== undefined && bl.cartons !== undefined && pl.cartons !== bl.cartons) {
       findings.push({
         severity: "warning",
-        title: "Koli sayısı çeki listesiyle konşimentoda farklı",
-        detail: `Çeki listesi: ${fmt(pl.cartons)}, konşimento: ${fmt(bl.cartons)}.`,
+        ...M.cartons(fmt(pl.cartons), fmt(bl.cartons)),
         docs: ["packing_list", "bill_of_lading"],
       });
     }
@@ -195,8 +187,7 @@ export function crossCheck(
     ) {
       findings.push({
         severity: "warning",
-        title: "Brüt ağırlık uyuşmuyor",
-        detail: `Çeki listesi: ${fmt(pl.grossWeightKg)} kg, konşimento: ${fmt(bl.grossWeightKg)} kg.`,
+        ...M.weight(fmt(pl.grossWeightKg), fmt(bl.grossWeightKg)),
         docs: ["packing_list", "bill_of_lading"],
       });
     }
@@ -212,8 +203,7 @@ export function crossCheck(
   ) {
     findings.push({
       severity: "warning",
-      title: "Menşe ülkesi beklenenden farklı",
-      detail: `Satıcı ülkesi ${order.sellerCountry}, menşe şahadetnamesinde ${coo.origin}.`,
+      ...M.origin(order.sellerCountry, coo.origin),
       docs: ["certificate_of_origin"],
     });
   }
@@ -223,8 +213,7 @@ export function crossCheck(
   if (mode === "production" && prod?.inspection && !/pass|approved|uygun|ok/i.test(prod.inspection)) {
     findings.push({
       severity: "critical",
-      title: "Kalite kontrol başarısız",
-      detail: `Rapordaki sonuç: "${prod.inspection}".`,
+      ...M.qc(prod.inspection),
       docs: ["production_report"],
     });
   }
@@ -236,8 +225,7 @@ export function crossCheck(
     if (!onTime) {
       findings.push({
         severity: "warning",
-        title: "Sevkiyat gecikmiş",
-        detail: `Son sevkiyat tarihi ${order.shipBy}, mal ${bl.onBoardDate} tarihinde gemiye yüklenmiş. Bu, satıcının sicilinde "geç teslim" olarak kaydedilir.`,
+        ...M.late(order.shipBy, bl.onBoardDate),
         docs: ["bill_of_lading"],
       });
     }
@@ -246,11 +234,7 @@ export function crossCheck(
   if (findings.length === 0) {
     findings.push({
       severity: "ok",
-      title: "Tüm kontroller geçti",
-      detail:
-        mode === "shipment"
-          ? "Miktar, tutar, taraflar, limanlar, ürün kodu ve tarihler sipariş şartlarıyla tutarlı."
-          : "Üretim raporu sipariş şartlarıyla tutarlı ve kalite kontrolü geçmiş.",
+      ...(mode === "shipment" ? M.allOkShipment() : M.allOkProduction()),
       docs: [],
     });
   }

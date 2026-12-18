@@ -1,4 +1,5 @@
 import { checkDocuments, orderFromProforma, type InputFile } from "@/lib/agent/agent";
+import { toLang } from "@/lib/agent/messages";
 import type { Order } from "@/lib/agent/types";
 
 export const maxDuration = 60;
@@ -21,6 +22,7 @@ export async function POST(request: Request) {
   }
 
   const mode = String(form.get("mode") ?? "");
+  const lang = toLang(form.get("lang"));
   const files: InputFile[] = [];
   for (const entry of form.getAll("files")) {
     if (typeof entry === "string") continue;
@@ -34,14 +36,14 @@ export async function POST(request: Request) {
 
   try {
     if (mode === "proforma") {
-      return Response.json(await orderFromProforma(files[0]));
+      return Response.json(await orderFromProforma(files[0], lang));
     }
     if (mode === "production" || mode === "shipment") {
       const order = JSON.parse(String(form.get("order") ?? "null")) as Order | null;
       if (!order || typeof order.quantity !== "number") {
         return Response.json({ error: "Sipariş şartları (order) eksik" }, { status: 400 });
       }
-      return Response.json(await checkDocuments(mode, order, files));
+      return Response.json(await checkDocuments(mode, order, files, lang));
     }
     return Response.json({ error: "mode: proforma | production | shipment olmalı" }, { status: 400 });
   } catch (e) {

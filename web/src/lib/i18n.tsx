@@ -1,0 +1,483 @@
+"use client";
+
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { DOC_LABELS_I18N, type Lang } from "@/lib/agent/messages";
+import type { DocType } from "@/lib/agent/types";
+
+export type { Lang };
+
+const tr = {
+  "app.tagline": "KOBİ'ler için taşınabilir ticari itibar",
+  "app.testnet": "Stellar Testnet",
+  "app.loading": "Yükleniyor…",
+  "nav.home": "Ana sayfa",
+  "nav.orders": "Siparişler",
+  "nav.passport": "Pasaport",
+  "wallet.connect": "Cüzdanı bağla",
+  "wallet.disconnect": "Bağlantıyı kes",
+
+  "home.title": "Birbirini tanımayan iki KOBİ, bankasız ve güvenle ticaret yapsın.",
+  "home.body1": "Ödeme Stellar'da escrow'a kilitlenir, sevkiyat belgelerini Belge Ajanı kontrol eder, tedarikçi kendi parasını alır. Her başarılı ticaret firmanın ",
+  "home.body2": "'na yazılır. Bu sicil hiçbir platforma kilitli değildir.",
+  "home.passportName": "Kervan Pasaportu",
+  "home.startDemo": "Hızlı demoyu başlat",
+  "home.startWallet": "Kendi cüzdanımla başla",
+  "home.step1.t": "Proforma → şartlar",
+  "home.step1.d": "AI proformadan escrow şablonunu çıkarır",
+  "home.step2.t": "İtibar → peşin oranı",
+  "home.step2.d": "Satıcının sicili ilk ödemenin payını belirler",
+  "home.step3.t": "Belgeler → onay",
+  "home.step3.d": "Fatura, çeki listesi, konşimento çapraz kontrol edilir",
+  "home.step4.t": "Ödeme → yerel para",
+  "home.step4.d": "USDC, tedarikçinin bankasına yerel para olarak gider",
+  "home.step5.t": "Ticaret → sicil",
+  "home.step5.d": "Sonuç Soroban'daki Pasaport'a yazılır",
+  "chip.tw": "Trustless Work escrow",
+  "chip.passport": "Pasaport kontratı (Soroban)",
+  "chip.ai": "Claude belge okuma",
+  "chip.sim": "Gaian + Fystack (simülasyon)",
+  "chip.notSet": " (ayarlanmadı)",
+  "chip.optional": " (isteğe bağlı)",
+
+  "demo.title": "Hızlı demo hesapları",
+  "demo.desc": "Alıcı ve satıcı için iki ayrı test hesabı. İşlemleri sunucu imzalar, cüzdan penceresi açılmaz. Yalnızca testnet.",
+  "demo.buyer": "Alıcı (Bruna Modas, São Paulo)",
+  "demo.seller": "Satıcı (Mekong Loom, Ho Chi Minh City)",
+  "demo.prepare": "Demo hesaplarını hazırla",
+  "demo.preparing": "Demo hesapları hazırlanıyor (fonlama, USDC trustline, test USDC)… 20-40 sn sürebilir",
+  "demo.ready": "Demo hesapları hazır.",
+  "demo.notReady": "Hazırlanması gerekiyor",
+  "demo.refresh": "Yenile",
+
+  "walletp.title": "Cüzdan hazırlığı",
+  "walletp.s1": "Hesap testnet'te aktif (XLM)",
+  "walletp.s2": "USDC trustline açık",
+  "walletp.s3": "Test USDC bakiyesi var",
+  "walletp.friendbot": "Friendbot ile XLM al ↗",
+  "walletp.trust": "USDC trustline ekle",
+  "walletp.swap": "XLM → 20 USDC çevir (testnet borsası)",
+  "walletp.swapNote": "Takas Stellar testnet'in kendi borsasında yapılır; birkaç test XLM'i karşılığında 20 test USDC gelir.",
+  "walletp.ready": "Cüzdan hazır, sipariş başlatabilirsiniz.",
+  "walletp.busyTrust": "USDC trustline açılıyor: cüzdanda imzalayın…",
+  "walletp.busySwap": "XLM -> 20 USDC takası: cüzdanda imzalayın…",
+
+  "orders.title": "Siparişler",
+  "orders.empty": "Henüz sipariş yok.",
+  "orders.new": "+ Yeni sipariş",
+  "orders.progress": "{done}/2 aşama ödendi",
+  "orders.passportDone": " · Pasaport'a yazıldı",
+  "orders.modeDemo": "Hızlı demo",
+  "orders.modeWallet": "Cüzdan",
+
+  "pp.title": "Pasaport sorgula",
+  "pp.desc": "Herhangi bir firmanın ticari sicilini okuyun. Alıcılar, pazaryerleri veya kredi verenler bu veriyi doğrudan zincirden okuyabilir.",
+  "pp.placeholder": "G... adresi",
+  "pp.query": "Sorgula",
+  "pp.mine": "Kendi Pasaportum",
+  "pp.demoSeller": "Demo satıcı",
+  "pp.notReady": "Pasaport kontratı ayarlanınca etkinleşir.",
+  "pp.card": "Kervan Pasaportu",
+  "pp.trades": "Ticaret",
+  "pp.onTime": "Zamanında",
+  "pp.disputes": "İtiraz",
+  "pp.upfront": "Önerilen peşin",
+  "pp.noRecord": "Henüz sicil yok. İlk ticarette üretim aşamasında yalnızca %10 serbest bırakılır.",
+  "pp.points": "+{n} puan",
+  "tier.0": "Yeni",
+  "tier.1": "Bronz",
+  "tier.2": "Gümüş",
+  "tier.3": "Altın",
+
+  "new.title": "Yeni sipariş",
+  "new.cancel": "Vazgeç",
+  "new.s1": "1. Proforma fatura",
+  "new.s1d": "Belge Ajanı proformayı okur ve escrow'un şartlarını (miktar, fiyat, limanlar, son sevkiyat tarihi) çıkarır.",
+  "new.upload": "Proforma yükle (PDF)",
+  "new.useDemo": "Demo proformayı kullan",
+  "new.reading": "Belge Ajanı proformayı okuyor…",
+  "new.readClaude": "Claude ile okundu",
+  "new.readRules": "Kural tabanlı okuma",
+  "new.f.seller": "Satıcı",
+  "new.f.buyer": "Alıcı",
+  "new.f.product": "Ürün",
+  "new.f.hs": "HS kodu",
+  "new.f.qty": "Miktar",
+  "new.f.price": "Birim fiyat",
+  "new.f.total": "Toplam",
+  "new.f.incoterm": "Teslim şekli",
+  "new.f.route": "Rota",
+  "new.f.shipBy": "Son sevkiyat",
+  "new.s2": "2. Taraflar ve itibar",
+  "new.modeDemo": "Hızlı demo: alıcı ve satıcı iki ayrı test hesabı, işlemleri sunucu imzalar (cüzdan penceresi yok)",
+  "new.modeWallet": "Kendi cüzdanımla: her adımı cüzdanınızda imzalarsınız",
+  "new.singleWallet": "Tek cüzdan: alıcı, satıcı ve onaylayan rolleri bağlı cüzdanınız olur",
+  "new.buyerRole": "Alıcı (onaylar, öder)",
+  "new.sellerRole": "Satıcı / tedarikçi (belge yükler, ödeme alır)",
+  "new.notConnected": "Cüzdan bağlı değil",
+  "new.sellerPh": "G... satıcı adresi",
+  "new.readPassport": "Satıcının Pasaportunu oku",
+  "new.readingPassport": "Satıcının Kervan Pasaportu okunuyor…",
+  "new.passportNotSet": "Pasaport kontratı ayarlanmamış. Satıcı \"Yeni\" kabul edilir.",
+  "new.sellerPassport": "Satıcının Pasaportu",
+  "new.termsTitle": "İtibar şartları belirledi",
+  "new.terms": "Satıcı \"{tier}\" seviyesinde. Üretim aşamasında %{up}, sevkiyat belgeleri onaylanınca %{rest} serbest bırakılır.",
+  "new.scale": "Testnet ölçeği 1/{n}: {total} tutarındaki sipariş escrow'a {usdc} USDC olarak kilitlenir.",
+  "new.create": "Siparişi oluştur",
+  "new.demoNotReady": "Önce Ana sayfadan demo hesaplarını hazırlayın.",
+
+  "deal.back": "← Siparişler",
+  "deal.viewer": "Escrow'u herkese açık görüntüle ↗",
+  "deal.twMissing": "Trustless Work API anahtarı tanımlı değil. Belge Ajanı çalışır ama zincir işlemleri devre dışı.",
+  "deal.modeDemo": "Hızlı demo modu: işlemler sunucuda demo hesaplarıyla imzalanıyor.",
+  "deal.s1": "Escrow: para kilitlenir",
+  "deal.s1d": "Trustless Work çok aşamalı (multi-release) escrow: üretim %{up} ({a} USDC), sevkiyat %{rest} ({b} USDC). Satıcının itibarı ({tier}, {score} puan) bu oranı belirledi.",
+  "deal.deploy": "Escrow'u oluştur (alıcı)",
+  "deal.deployed": "Escrow oluşturuldu ✓",
+  "deal.fund": "{n} USDC kilitle",
+  "deal.funded": "Fonlandı ✓",
+  "deal.fundedNote": "Tedarikçi paranın kilitlendiğini Escrow Viewer'dan kendisi doğrulayabilir; peşinat istemeden üretime başlar.",
+  "deal.m.production": "Üretim tamamlandı + kalite kontrol",
+  "deal.m.shipment": "Sevkiyat: konşimento ve ticari belgeler",
+  "deal.m.productionD": "Satıcı üretim/kalite raporunu yükler. Belge Ajanı raporu sipariş şartlarıyla karşılaştırır.",
+  "deal.m.shipmentD": "Satıcı ticari fatura, çeki listesi, konşimento ve menşe şahadetnamesini yükler. Ajan tüm belgeleri çapraz kontrol eder.",
+  "deal.upload": "Belge yükle",
+  "deal.demoProd": "Demo üretim raporu",
+  "deal.demoOk": "Doğru belge seti",
+  "deal.demoBad": "Hatalı konşimentoyla",
+  "deal.mark": "Kanıtla işaretle (satıcı)",
+  "deal.marked": "İşaretlendi ✓",
+  "deal.approve": "Onayla (alıcı)",
+  "deal.approved": "Onaylandı ✓",
+  "deal.release": "Ödemeyi serbest bırak",
+  "deal.released": "Serbest bırakıldı ✓",
+  "deal.dispute": "İtiraz başlat",
+  "deal.stopHint": "Kritik tutarsızlık olduğu için satıcı bu milestone'u işaretleyemez. Düzeltilmiş belgeleri yüklemesi gerekir; ya da alıcı itiraz başlatır ve para hakem kararına kadar kilitli kalır.",
+  "deal.disputed": "İtiraz açık: para hakem kararına kadar kilitli.",
+  "deal.payout": "Tedarikçiye yerel parayla öde (Fystack → Gaian, simülasyon)",
+  "deal.s4": "Kervan Pasaportu: itibar kaydı",
+  "deal.s4d": "Ticaret bitince sonucu (zamanında mı, itiraz var mı, tutar aralığı, belge seti parmak izi) Soroban üzerindeki Pasaport kontratına yazılır. Tam tutar yazılmaz; yalnızca aralığı saklanır.",
+  "deal.record": "Ticareti Pasaport'a yaz",
+  "deal.recorded": "Pasaport'a yazıldı ✓",
+  "deal.explorer": "İşlemi Stellar Expert'te gör ↗",
+  "deal.passportNotSet": "Pasaport kontratı .env.local'de ayarlanınca etkinleşir.",
+  "deal.passportAfter": "Satıcının güncel Pasaportu",
+  "deal.history": "İşlem geçmişi",
+  "deal.roles.buyer": "Alıcı (onaylayan + ödeme serbest bırakan)",
+  "deal.roles.seller": "Satıcı (milestone işaretleyen)",
+  "deal.roles.receiver": "Ödeme alan",
+  "deal.roles.platform": "Platform + hakem (Kervan)",
+  "deal.singleWallet": "Tek cüzdan modu açık.",
+  "busy.sign": " İmzalanıyor…",
+  "busy.deploy": "Escrow oluşturuluyor…",
+  "busy.fund": "Escrow fonlanıyor…",
+  "busy.check": "Belge Ajanı belgeleri karşılaştırıyor…",
+  "busy.demoDocs": "Demo belgeleri yükleniyor…",
+  "busy.mark": "Satıcı milestone'u kanıtla işaretliyor…",
+  "busy.approve": "Alıcı onaylıyor…",
+  "busy.release": "Ödeme serbest bırakılıyor…",
+  "busy.dispute": "İtiraz başlatılıyor…",
+  "busy.payout": "Fystack ve Gaian ödeme çıkışı (simülasyon)…",
+  "busy.record": "Ticaret Kervan Pasaportu'na yazılıyor…",
+  "busy.readPassport": "Pasaport okunuyor…",
+  "log.created": "Sipariş oluşturuldu",
+  "log.deployed": "Escrow kontratı oluşturuldu ({id})",
+  "log.funded": "{n} USDC escrow'a kilitlendi",
+  "log.agent": "Belge Ajanı ({m}): {v}",
+  "log.marked": "Milestone {i} işaretlendi (kanıt: belge hash'i)",
+  "log.approved": "Milestone {i} onaylandı",
+  "log.released": "Milestone {i}: {n} USDC satıcıya serbest bırakıldı",
+  "log.disputed": "Milestone {i} için itiraz başlatıldı",
+  "log.payout": "Tedarikçiye yerel para ödemesi (simülasyon)",
+  "log.passport": "Ticaret Pasaport'a yazıldı",
+  "err.noContract": "Escrow oluşturuldu ama kontrat kimliği dönmedi.",
+
+  "agent.title": "Belge Ajanı raporu",
+  "agent.claude": "Claude ile okundu",
+  "agent.rules": "Kural tabanlı okuma",
+  "agent.v.approve": "Onay önerilir",
+  "agent.v.review": "Gözden geçirin",
+  "agent.v.stop": "Ödemeyi durdurun",
+  "agent.docs": "Belgeler ve parmak izleri (SHA-256)",
+  "agent.setHash": "Set özeti (milestone kanıtı olarak zincire yazılır):",
+
+  "payout.sim": "Simülasyon: Gaian'ın Stellar testnet'i olmadığı için bu adım taklit ediliyor",
+  "payout.fystack": "1. Fystack kural motoru",
+  "payout.gaian": "2. Gaian ile yerel paraya çevirme",
+  "payout.addr": "Takas adresi",
+  "payout.sent": "Gönderilen",
+  "payout.fee": "Ücret",
+  "payout.rate": "Kur",
+  "payout.got": "Tedarikçiye yatan",
+  "payout.blocked": "Kural motoru işlemi durdurdu, Gaian'a gönderim yapılmadı.",
+};
+
+type Key = keyof typeof tr;
+
+const en: Record<Key, string> = {
+  "app.tagline": "Portable trade reputation for SMEs",
+  "app.testnet": "Stellar Testnet",
+  "app.loading": "Loading…",
+  "nav.home": "Home",
+  "nav.orders": "Orders",
+  "nav.passport": "Passport",
+  "wallet.connect": "Connect wallet",
+  "wallet.disconnect": "Disconnect",
+
+  "home.title": "Let two SMEs who have never met trade safely, without a bank.",
+  "home.body1": "Payment is locked in escrow on Stellar, the Document Agent checks the shipping documents, and the supplier gets paid in local currency. Every successful trade is written to the company's ",
+  "home.body2": ". This record is not locked to any platform.",
+  "home.passportName": "Kervan Passport",
+  "home.startDemo": "Start the quick demo",
+  "home.startWallet": "Start with my own wallet",
+  "home.step1.t": "Proforma → terms",
+  "home.step1.d": "AI turns the proforma into an escrow template",
+  "home.step2.t": "Reputation → upfront share",
+  "home.step2.d": "The seller's record sets the first release",
+  "home.step3.t": "Documents → approval",
+  "home.step3.d": "Invoice, packing list and B/L are cross-checked",
+  "home.step4.t": "Payout → local currency",
+  "home.step4.d": "USDC reaches the supplier's bank in local currency",
+  "home.step5.t": "Trade → record",
+  "home.step5.d": "The outcome is written to the Passport on Soroban",
+  "chip.tw": "Trustless Work escrow",
+  "chip.passport": "Passport contract (Soroban)",
+  "chip.ai": "Claude document reading",
+  "chip.sim": "Gaian + Fystack (simulated)",
+  "chip.notSet": " (not set)",
+  "chip.optional": " (optional)",
+
+  "demo.title": "Quick demo accounts",
+  "demo.desc": "Two separate test accounts for buyer and seller. The server signs, so no wallet pop-ups. Testnet only.",
+  "demo.buyer": "Buyer (Bruna Modas, São Paulo)",
+  "demo.seller": "Seller (Mekong Loom, Ho Chi Minh City)",
+  "demo.prepare": "Prepare demo accounts",
+  "demo.preparing": "Preparing demo accounts (funding, USDC trustline, test USDC)… may take 20-40 s",
+  "demo.ready": "Demo accounts are ready.",
+  "demo.notReady": "Needs setup",
+  "demo.refresh": "Refresh",
+
+  "walletp.title": "Wallet setup",
+  "walletp.s1": "Account active on testnet (XLM)",
+  "walletp.s2": "USDC trustline open",
+  "walletp.s3": "Has test USDC",
+  "walletp.friendbot": "Get XLM from Friendbot ↗",
+  "walletp.trust": "Add USDC trustline",
+  "walletp.swap": "Swap XLM → 20 USDC (testnet DEX)",
+  "walletp.swapNote": "The swap runs on Stellar testnet's built-in exchange: a few test XLM for 20 test USDC.",
+  "walletp.ready": "Wallet ready, you can start an order.",
+  "walletp.busyTrust": "Opening USDC trustline: sign in your wallet…",
+  "walletp.busySwap": "Swapping XLM -> 20 USDC: sign in your wallet…",
+
+  "orders.title": "Orders",
+  "orders.empty": "No orders yet.",
+  "orders.new": "+ New order",
+  "orders.progress": "{done}/2 milestones paid",
+  "orders.passportDone": " · Recorded on Passport",
+  "orders.modeDemo": "Quick demo",
+  "orders.modeWallet": "Wallet",
+
+  "pp.title": "Look up a Passport",
+  "pp.desc": "Read any company's trade record. Buyers, marketplaces or lenders can read it straight from the chain.",
+  "pp.placeholder": "G... address",
+  "pp.query": "Look up",
+  "pp.mine": "My Passport",
+  "pp.demoSeller": "Demo seller",
+  "pp.notReady": "Available once the Passport contract is configured.",
+  "pp.card": "Kervan Passport",
+  "pp.trades": "Trades",
+  "pp.onTime": "On time",
+  "pp.disputes": "Disputes",
+  "pp.upfront": "Suggested upfront",
+  "pp.noRecord": "No record yet. On a first trade only 10% is released at production.",
+  "pp.points": "+{n} points",
+  "tier.0": "New",
+  "tier.1": "Bronze",
+  "tier.2": "Silver",
+  "tier.3": "Gold",
+
+  "new.title": "New order",
+  "new.cancel": "Cancel",
+  "new.s1": "1. Proforma invoice",
+  "new.s1d": "The Document Agent reads the proforma and extracts the escrow terms (quantity, price, ports, latest shipment date).",
+  "new.upload": "Upload proforma (PDF)",
+  "new.useDemo": "Use the demo proforma",
+  "new.reading": "The Document Agent is reading the proforma…",
+  "new.readClaude": "Read with Claude",
+  "new.readRules": "Rule-based reading",
+  "new.f.seller": "Seller",
+  "new.f.buyer": "Buyer",
+  "new.f.product": "Product",
+  "new.f.hs": "HS code",
+  "new.f.qty": "Quantity",
+  "new.f.price": "Unit price",
+  "new.f.total": "Total",
+  "new.f.incoterm": "Incoterm",
+  "new.f.route": "Route",
+  "new.f.shipBy": "Ship by",
+  "new.s2": "2. Parties and reputation",
+  "new.modeDemo": "Quick demo: buyer and seller are two separate test accounts, the server signs (no wallet pop-ups)",
+  "new.modeWallet": "My own wallet: you sign every step in your wallet",
+  "new.singleWallet": "Single wallet: buyer, seller and approver roles all use your connected wallet",
+  "new.buyerRole": "Buyer (approves, pays)",
+  "new.sellerRole": "Seller / supplier (uploads documents, gets paid)",
+  "new.notConnected": "Wallet not connected",
+  "new.sellerPh": "G... seller address",
+  "new.readPassport": "Read the seller's Passport",
+  "new.readingPassport": "Reading the seller's Kervan Passport…",
+  "new.passportNotSet": "Passport contract not configured. The seller is treated as \"New\".",
+  "new.sellerPassport": "Seller's Passport",
+  "new.termsTitle": "Reputation set the terms",
+  "new.terms": "The seller is \"{tier}\". {up}% is released at production, {rest}% once the shipping documents are approved.",
+  "new.scale": "Testnet scale 1/{n}: the {total} order is locked in escrow as {usdc} USDC.",
+  "new.create": "Create order",
+  "new.demoNotReady": "Prepare the demo accounts on the Home page first.",
+
+  "deal.back": "← Orders",
+  "deal.viewer": "View escrow publicly ↗",
+  "deal.twMissing": "Trustless Work API key is not set. The Document Agent works, but on-chain actions are disabled.",
+  "deal.modeDemo": "Quick demo mode: transactions are signed on the server with the demo accounts.",
+  "deal.s1": "Escrow: funds are locked",
+  "deal.s1d": "Trustless Work multi-release escrow: production {up}% ({a} USDC), shipment {rest}% ({b} USDC). The seller's reputation ({tier}, {score} points) set this split.",
+  "deal.deploy": "Create escrow (buyer)",
+  "deal.deployed": "Escrow created ✓",
+  "deal.fund": "Lock {n} USDC",
+  "deal.funded": "Funded ✓",
+  "deal.fundedNote": "The supplier can verify the locked funds in the Escrow Viewer and start production without asking for a deposit.",
+  "deal.m.production": "Production complete + quality check",
+  "deal.m.shipment": "Shipment: bill of lading and trade documents",
+  "deal.m.productionD": "The seller uploads the production/quality report. The Document Agent checks it against the order terms.",
+  "deal.m.shipmentD": "The seller uploads the commercial invoice, packing list, bill of lading and certificate of origin. The agent cross-checks all of them.",
+  "deal.upload": "Upload documents",
+  "deal.demoProd": "Demo production report",
+  "deal.demoOk": "Correct document set",
+  "deal.demoBad": "With a wrong B/L",
+  "deal.mark": "Mark with evidence (seller)",
+  "deal.marked": "Marked ✓",
+  "deal.approve": "Approve (buyer)",
+  "deal.approved": "Approved ✓",
+  "deal.release": "Release payment",
+  "deal.released": "Released ✓",
+  "deal.dispute": "Open dispute",
+  "deal.stopHint": "Because of a critical mismatch the seller cannot mark this milestone. They must upload corrected documents, or the buyer opens a dispute and funds stay locked until the resolver decides.",
+  "deal.disputed": "Dispute open: funds are locked until the resolver decides.",
+  "deal.payout": "Pay the supplier in local currency (Fystack → Gaian, simulated)",
+  "deal.s4": "Kervan Passport: reputation record",
+  "deal.s4d": "When the trade ends, its outcome (on time? disputed? amount bucket, document-set fingerprint) is written to the Passport contract on Soroban. The exact amount is never stored, only its range.",
+  "deal.record": "Record trade on the Passport",
+  "deal.recorded": "Recorded on the Passport ✓",
+  "deal.explorer": "View transaction on Stellar Expert ↗",
+  "deal.passportNotSet": "Available once the Passport contract is set in .env.local.",
+  "deal.passportAfter": "Seller's updated Passport",
+  "deal.history": "Activity log",
+  "deal.roles.buyer": "Buyer (approver + release signer)",
+  "deal.roles.seller": "Seller (marks milestones)",
+  "deal.roles.receiver": "Receiver",
+  "deal.roles.platform": "Platform + dispute resolver (Kervan)",
+  "deal.singleWallet": "Single-wallet mode is on.",
+  "busy.sign": " Signing…",
+  "busy.deploy": "Creating escrow…",
+  "busy.fund": "Funding escrow…",
+  "busy.check": "The Document Agent is cross-checking the documents…",
+  "busy.demoDocs": "Loading demo documents…",
+  "busy.mark": "Seller is marking the milestone with evidence…",
+  "busy.approve": "Buyer is approving…",
+  "busy.release": "Releasing payment…",
+  "busy.dispute": "Opening dispute…",
+  "busy.payout": "Fystack and Gaian payout (simulated)…",
+  "busy.record": "Writing the trade to the Kervan Passport…",
+  "busy.readPassport": "Reading the Passport…",
+  "log.created": "Order created",
+  "log.deployed": "Escrow contract created ({id})",
+  "log.funded": "{n} USDC locked in escrow",
+  "log.agent": "Document Agent ({m}): {v}",
+  "log.marked": "Milestone {i} marked (evidence: document hash)",
+  "log.approved": "Milestone {i} approved",
+  "log.released": "Milestone {i}: {n} USDC released to the seller",
+  "log.disputed": "Dispute opened for milestone {i}",
+  "log.payout": "Local-currency payout to the supplier (simulated)",
+  "log.passport": "Trade recorded on the Passport",
+  "err.noContract": "Escrow was created but no contract ID was returned.",
+
+  "agent.title": "Document Agent report",
+  "agent.claude": "Read with Claude",
+  "agent.rules": "Rule-based reading",
+  "agent.v.approve": "Approval recommended",
+  "agent.v.review": "Review",
+  "agent.v.stop": "Stop the payment",
+  "agent.docs": "Documents and fingerprints (SHA-256)",
+  "agent.setHash": "Set digest (written on-chain as milestone evidence):",
+
+  "payout.sim": "Simulated: Gaian has no Stellar testnet, so this step is mocked",
+  "payout.fystack": "1. Fystack policy engine",
+  "payout.gaian": "2. Conversion to local currency with Gaian",
+  "payout.addr": "Settlement address",
+  "payout.sent": "Sent",
+  "payout.fee": "Fee",
+  "payout.rate": "Rate",
+  "payout.got": "Credited to supplier",
+  "payout.blocked": "The policy engine blocked the payment; nothing was sent to Gaian.",
+};
+
+const DICTS: Record<Lang, Record<Key, string>> = { tr, en };
+const LANG_KEY = "kervan.lang.v1";
+
+type Ctx = {
+  lang: Lang;
+  setLang: (l: Lang) => void;
+  t: (key: Key, vars?: Record<string, string | number>) => string;
+  docLabel: (d: DocType) => string;
+  locale: string;
+};
+
+const I18nContext = createContext<Ctx | null>(null);
+
+export function I18nProvider({ children }: { children: React.ReactNode }) {
+  const [lang, setLangState] = useState<Lang>("tr");
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(LANG_KEY);
+      if (saved === "en" || saved === "tr") setLangState(saved);
+    } catch {
+      // varsayılan dil kalır
+    }
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
+  const setLang = useCallback((l: Lang) => {
+    setLangState(l);
+    try {
+      window.localStorage.setItem(LANG_KEY, l);
+    } catch {
+      // dil seçimi yalnızca bu oturumda kalır
+    }
+  }, []);
+
+  const t = useCallback(
+    (key: Key, vars?: Record<string, string | number>) => {
+      let s = DICTS[lang][key] ?? key;
+      if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, String(v));
+      return s;
+    },
+    [lang],
+  );
+
+  const docLabel = useCallback((d: DocType) => DOC_LABELS_I18N[lang][d], [lang]);
+
+  return (
+    <I18nContext.Provider value={{ lang, setLang, t, docLabel, locale: lang === "en" ? "en-US" : "tr-TR" }}>
+      {children}
+    </I18nContext.Provider>
+  );
+}
+
+export function useI18n(): Ctx {
+  const ctx = useContext(I18nContext);
+  if (!ctx) throw new Error("useI18n must be used inside I18nProvider");
+  return ctx;
+}
+
+export type I18nKey = Key;
