@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   agentCheck,
+  getEscrowState,
   runDemoTx,
   escrowViewer,
   explorerTx,
@@ -16,7 +17,7 @@ import {
   type PassportView,
   type PublicConfig,
 } from "@/lib/client/api";
-import { round7, usd, type Deal, type MilestoneState } from "@/lib/client/deals";
+import { inviteLink, round7, usd, type Deal, type MilestoneState } from "@/lib/client/deals";
 import { useI18n, type I18nKey } from "@/lib/i18n";
 import { AgentReportView } from "./AgentReportView";
 import { PassportCard } from "./PassportCard";
@@ -38,18 +39,34 @@ const DEMO_SETS: Record<MilestoneState["key"], { label: I18nKey; files: string[]
   ],
 };
 
+type Role = "buyer" | "seller" | "observer";
+
 export function DealView({
   deal,
   config,
+  address,
+  fromInvite,
   onChange,
   onBack,
 }: {
   deal: Deal;
   config: PublicConfig;
+  address: string | null;
+  fromInvite?: boolean;
   onChange: (d: Deal) => void;
   onBack: () => void;
 }) {
   const { t, lang, locale } = useI18n();
+  const isDemo = deal.signMode === "demo";
+  const canSwitch = isDemo || deal.demoMode;
+  const ownRole: Role =
+    address === deal.roles.buyer ? "buyer" : address === deal.roles.seller ? "seller" : "observer";
+  const [viewAs, setViewAs] = useState<Role>(fromInvite ? "seller" : "buyer");
+  const role: Role = canSwitch ? viewAs : ownRole;
+  const asBuyer = role === "buyer";
+  const asSeller = role === "seller";
+  const [notice, setNotice] = useState<string | null>(fromInvite ? t("invite.opened") : null);
+  const [inviteUrl, setInviteUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [passportAfter, setPassportAfter] = useState<PassportView | null>(null);
@@ -78,12 +95,46 @@ export function DealView({
     }
   }
 
-  const isDemo = deal.signMode === "demo";
   const tx = (action: string, payload: Record<string, unknown>, signer: string) =>
     isDemo
       ? runDemoTx(action, payload, signer === roles.seller && action === "changeStatus" ? "seller" : "buyer")
       : runEscrowTx(action, payload, signer, config.networkPassphrase);
   const sig = isDemo ? "" : t("busy.sign");
+
+  // ---- Zincirden durum ----
+  async function sync() {
+    if (!deal.contractId) return;
+    const st = await step(t("sync.busy"), () => getEscrowState(deal.contractId!));
+    if (!st) return;
+    update((d) => {
+      d.funded = d.funded || st.balance > 0 || st.milestones.some((m) => m.released);
+      st.milestones.forEach((m, i) => {
+        const x = d.milestones[i];
+        if (!x) return;
+        x.marked = x.marked || m.marked;
+        x.approved = x.approved || m.approved;
+        x.released = x.released || m.released;
+        x.disputed = x.disputed || m.disputed;
+      });
+    });
+    setNotice(t("sync.ok"));
+  }
+
+  useEffect(() => {
+    if (fromInvite && deal.contractId && chainReady) sync();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function invite() {
+    const url = inviteLink(deal);
+    setInviteUrl(url);
+    try {
+      await navigator.clipboard.writeText(url);
+      setNotice(t("invite.copied"));
+    } catch {
+      setNotice(null);
+    }
+  }
 
   // ---- 1. Escrow kurulumu ----
   async function deploy() {
@@ -231,6 +282,16 @@ export function DealView({
     if (view) setPassportAfter(view);
   }
 
+  function waitText(m: MilestoneState, enabled: boolean): string | null {
+    if (m.released) return null;
+    if (!deal.funded) return null;
+    if (!enabled) return t("wait.prev");
+    if (m.disputed) return null;
+    if (!m.marked) return asSeller ? null : t("wait.docs");
+    if (!m.released) return asBuyer ? null : t("wait.approve");
+    return null;
+  }
+
   return (
     <section className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -243,12 +304,58 @@ export function DealView({
             {order.seller} ({order.sellerCountry}) → {order.buyer} ({order.buyerCountry}) · {usd(order.total)}
           </p>
         </div>
-        {deal.contractId && (
-          <a className="btn btn-ghost" href={escrowViewer(deal.contractId)} target="_blank" rel="noreferrer">
-            {t("deal.viewer")}
-          </a>
+        <div className="flex flex-wrap gap-2">
+          {asBuyer && (
+            <button className="btn btn-dark" onClick={invite}>{t("invite.btn")}</button>
+          )}
+          {deal.contractId && chainReady && (
+            <button className="btn btn-ghost" disabled={!!busy} onClick={sync}>{t("sync.btn")}</button>
+          )}
+          {deal.contractId && (
+            <a className="btn btn-ghost" href={escrowViewer(deal.contractId)} target="_blank" rel="noreferrer">
+              {t("deal.viewer")}
+            </a>
+          )}
+        </div>
+      </div>
+
+      <div className="card flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+        {canSwitch ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-sm font-semibold">{t("role.viewAs")}</span>
+            <div className="flex rounded-full border border-sand-300 p-0.5 text-sm font-semibold" role="group">
+              {(["buyer", "seller"] as Role[]).map((r) => (
+                <button
+                  key={r}
+                  onClick={() => setViewAs(r)}
+                  aria-pressed={viewAs === r}
+                  className={`rounded-full px-3.5 py-1 ${viewAs === r ? "bg-clay-600 text-white" : "text-ink-500 hover:text-ink-900"}`}
+                >
+                  {t(r === "buyer" ? "role.buyer" : "role.seller")}
+                </button>
+              ))}
+            </div>
+            <span className="text-xs text-ink-500">{t("role.demoNote")}</span>
+          </div>
+        ) : (
+          <p className="text-sm">
+            <span className="font-semibold">{t("role.you")}</span>{" "}
+            <span className={role === "observer" ? "text-ink-500" : "font-semibold text-clay-600"}>
+              {t(role === "buyer" ? "role.buyer" : role === "seller" ? "role.seller" : "role.observer")}
+            </span>
+            {role === "observer" && <span className="ml-2 text-xs text-ink-500">{t("role.observerNote")}</span>}
+          </p>
         )}
       </div>
+
+      {notice && <p className="rounded-lg bg-oasis-100 px-3 py-2 text-sm text-oasis-600">{notice}</p>}
+      {inviteUrl && (
+        <div className="rounded-lg border border-sand-200 bg-sand-50 p-3 text-xs">
+          <p className="font-semibold">{t("invite.manual")}</p>
+          <input className="input mono mt-1 w-full text-xs" readOnly value={inviteUrl} onFocus={(e) => e.target.select()} />
+          <p className="mt-1 text-ink-500">{t("invite.note")}</p>
+        </div>
+      )}
 
       {!chainReady && (
         <p className="rounded-lg bg-[#fbf0cf] px-3 py-2 text-sm text-[#7a5a0c]">
@@ -270,6 +377,8 @@ export function DealView({
           })}
         </p>
         <RoleList deal={deal} />
+        {!asBuyer && !deal.funded && <p className="mt-3 text-sm text-ink-500">⏳ {t("wait.fund")}</p>}
+        {asBuyer && (
         <div className="mt-3 flex flex-wrap gap-2">
           <button className="btn btn-dark" disabled={!chainReady || !!busy || !!deal.contractId} onClick={deploy}>
             {deal.contractId ? t("deal.deployed") : t("deal.deploy")}
@@ -282,6 +391,7 @@ export function DealView({
             {deal.funded ? t("deal.funded") : t("deal.fund", { n: totalOnChain })}
           </button>
         </div>
+        )}
         {deal.funded && (
           <p className="mt-2 text-xs text-oasis-600">
             {t("deal.fundedNote")}
@@ -298,6 +408,9 @@ export function DealView({
               {t(m.key === "production" ? "deal.m.productionD" : "deal.m.shipmentD")}
             </p>
 
+            {waitText(m, enabled) && <p className="mt-3 text-sm text-ink-500">⏳ {waitText(m, enabled)}</p>}
+
+            {asSeller && !m.marked && (
             <div className="mt-3 flex flex-wrap gap-2">
               <label className={`btn btn-ghost ${enabled ? "cursor-pointer" : "pointer-events-none opacity-45"}`}>
                 {t("deal.upload")}
@@ -321,10 +434,12 @@ export function DealView({
                 </button>
               ))}
             </div>
+            )}
 
             {m.report && <div className="mt-3"><AgentReportView report={m.report} /></div>}
 
             <div className="mt-3 flex flex-wrap gap-2">
+              {asSeller && (
               <button
                 className="btn btn-dark"
                 disabled={!chainReady || !enabled || !!busy || !m.report || stop || m.marked || m.disputed}
@@ -333,6 +448,9 @@ export function DealView({
               >
                 {m.marked ? t("deal.marked") : t("deal.mark")}
               </button>
+              )}
+              {asBuyer && (
+              <>
               <button
                 className="btn btn-dark"
                 disabled={!chainReady || !!busy || !m.marked || m.approved || m.disputed}
@@ -347,7 +465,9 @@ export function DealView({
               >
                 {m.released ? t("deal.released") : t("deal.release")}
               </button>
-              {stop && !m.disputed && !m.released && (
+              </>
+              )}
+              {asBuyer && stop && !m.disputed && !m.released && (
                 <button className="btn btn-ghost !text-alert-600" disabled={!chainReady || !!busy} onClick={() => dispute(i)}>
                   {t("deal.dispute")}
                 </button>
@@ -360,7 +480,7 @@ export function DealView({
             )}
             {m.disputed && <p className="mt-2 text-sm font-semibold text-alert-600">{t("deal.disputed")}</p>}
 
-            {m.released && (
+            {m.released && (asSeller || m.payout) && (
               <div className="mt-4">
                 {!m.payout ? (
                   <button className="btn btn-ghost" disabled={!!busy} onClick={() => payout(i)}>
@@ -382,7 +502,7 @@ export function DealView({
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <button
             className="btn btn-primary"
-            disabled={!config.passportReady || !!busy || !!deal.passport || !(allReleased || anyDisputed)}
+            disabled={role === "observer" || !config.passportReady || !!busy || !!deal.passport || !(allReleased || anyDisputed)}
             onClick={writePassport}
           >
             {deal.passport ? t("deal.recorded") : t("deal.record")}

@@ -77,3 +77,47 @@ export function splitForTier(upfrontBps: number): number {
 export const round7 = (n: number) => Math.round(n * 1e7) / 1e7;
 export const usd = (n: number) =>
   n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
+
+// ---------- Davet linki ----------
+// Sipariş özeti URL'nin # kısmında taşınır (sunucuya gitmez). Belge raporları ve geçmiş linke konmaz.
+
+function toB64Url(text: string) {
+  const bytes = new TextEncoder().encode(text);
+  let bin = "";
+  bytes.forEach((b) => (bin += String.fromCharCode(b)));
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function fromB64Url(s: string) {
+  const bin = atob(s.replace(/-/g, "+").replace(/_/g, "/"));
+  return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+}
+
+export function inviteLink(deal: Deal): string {
+  const slim: Deal = {
+    ...deal,
+    milestones: deal.milestones.map(({ key, title, shareBps, amountUsd, amountOnChain }) => ({
+      key,
+      title,
+      shareBps,
+      amountUsd,
+      amountOnChain,
+    })),
+    funded: undefined,
+    passport: undefined,
+    log: [],
+  };
+  return `${window.location.origin}/#invite=${toB64Url(JSON.stringify(slim))}`;
+}
+
+export function readInvite(hash: string): Deal | null {
+  const m = hash.match(/invite=([A-Za-z0-9_-]+)/);
+  if (!m) return null;
+  try {
+    const d = JSON.parse(fromB64Url(m[1])) as Deal;
+    if (!d.id || !d.order || !d.roles || !Array.isArray(d.milestones)) return null;
+    return d;
+  } catch {
+    return null;
+  }
+}

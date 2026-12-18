@@ -12,7 +12,7 @@ export const TW_ACTIONS: Record<string, { method: "GET" | "POST"; path: string }
   release: { method: "POST", path: `/escrow/${TYPE}/release-milestone-funds` },
   dispute: { method: "POST", path: `/escrow/${TYPE}/dispute-milestone` },
   send: { method: "POST", path: `/helper/send-transaction` },
-  get: { method: "GET", path: `/helper/get-escrow-by-contract-id` },
+  get: { method: "GET", path: `/helper/get-escrow-by-contract-ids` },
 };
 
 export type TwResult = { ok: boolean; status: number; data: Record<string, unknown> };

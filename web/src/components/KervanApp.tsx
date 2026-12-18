@@ -12,7 +12,7 @@ import {
   type PassportView,
   type PublicConfig,
 } from "@/lib/client/api";
-import { loadDeals, saveDeals, usd, type Deal } from "@/lib/client/deals";
+import { loadDeals, readInvite, saveDeals, usd, type Deal } from "@/lib/client/deals";
 import { I18nProvider, useI18n, type Lang } from "@/lib/i18n";
 import { DealView } from "./DealView";
 import { DemoPanel } from "./DemoPanel";
@@ -21,7 +21,7 @@ import { PassportCard } from "./PassportCard";
 import { WalletPanel } from "./WalletPanel";
 
 type Tab = "home" | "orders" | "passport";
-type View = { name: Tab } | { name: "new"; mode: "demo" | "wallet" } | { name: "deal"; id: string };
+type View = { name: Tab } | { name: "new"; mode: "demo" | "wallet" } | { name: "deal"; id: string; fromInvite?: boolean };
 
 export function KervanApp() {
   return (
@@ -41,7 +41,17 @@ function App() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    setDeals(loadDeals());
+    const stored = loadDeals();
+    const invited = readInvite(window.location.hash);
+    if (invited) {
+      const next = stored.some((d) => d.id === invited.id) ? stored : [invited, ...stored];
+      saveDeals(next);
+      setDeals(next);
+      setView({ name: "deal", id: invited.id, fromInvite: true });
+      window.history.replaceState(null, "", window.location.pathname);
+    } else {
+      setDeals(stored);
+    }
     getConfig().then(setConfig).catch((e) => setError(e.message));
     currentAddress().then(setAddress);
   }, []);
@@ -147,7 +157,15 @@ function App() {
           }}
         />
       ) : active ? (
-        <DealView deal={active} config={config} onChange={upsert} onBack={() => setView({ name: "orders" })} />
+        <DealView
+          key={active.id}
+          deal={active}
+          config={config}
+          address={address}
+          fromInvite={view.name === "deal" && view.fromInvite}
+          onChange={upsert}
+          onBack={() => setView({ name: "orders" })}
+        />
       ) : view.name === "orders" ? (
         <Orders deals={deals} onNew={() => startNew(demoAvailable ? "demo" : "wallet")} onOpen={(id) => setView({ name: "deal", id })} />
       ) : view.name === "passport" ? (

@@ -89,6 +89,43 @@ export async function runEscrowTx(
   return { ...sent, contractId: sent.contractId ?? prepared.contractId };
 }
 
+// ---------- Escrow durumunu zincirden okuma ----------
+
+export type EscrowState = {
+  balance: number;
+  milestones: { marked: boolean; approved: boolean; released: boolean; disputed: boolean; evidence?: string }[];
+};
+
+/** Trustless Work'ten escrow'un güncel durumunu okur; alan adlarına karşı toleranslıdır. */
+export async function getEscrowState(contractId: string): Promise<EscrowState> {
+  const res = await json<unknown>(
+    await fetch("/api/tw", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "get", payload: { contractIds: [contractId], validateOnChain: true } }),
+    }),
+  );
+  const list = Array.isArray(res) ? res : ((res as { data?: unknown })?.data ?? [res]);
+  const escrow = (Array.isArray(list) ? list[0] : list) as Record<string, unknown> | undefined;
+  if (!escrow) throw new Error("Escrow not found");
+  const ms = (escrow.milestones as Record<string, unknown>[] | undefined) ?? [];
+  return {
+    balance: Number(escrow.balance ?? 0),
+    milestones: ms.map((m) => {
+      const flags = (m.flags as Record<string, unknown> | undefined) ?? {};
+      const status = String(m.status ?? "").toLowerCase();
+      const evidence = typeof m.evidence === "string" ? m.evidence : undefined;
+      return {
+        marked: !!evidence || (!!status && status !== "pending"),
+        approved: Boolean(flags.approved ?? m.approved ?? m.approvedFlag),
+        released: Boolean(flags.released ?? m.released ?? m.releaseFlag),
+        disputed: Boolean(flags.disputed ?? m.disputed ?? m.disputeFlag),
+        evidence,
+      };
+    }),
+  };
+}
+
 // ---------- Cüzdan durumu ve USDC trustline ----------
 
 export type WalletStatus = { exists: boolean; xlm: number; hasUsdcTrustline: boolean; usdc: number };
