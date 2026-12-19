@@ -23,7 +23,7 @@ import { WalletPanel } from "./WalletPanel";
 type Tab = "home" | "orders" | "passport";
 type View = { name: Tab } | { name: "new"; mode: "demo" | "wallet" } | { name: "deal"; id: string; fromInvite?: boolean };
 
-export function KervanApp() {
+export function ClearportApp() {
   return (
     <I18nProvider>
       <App />
@@ -98,7 +98,7 @@ function App() {
         <button className="flex items-center gap-2.5 text-left" onClick={() => setView({ name: "home" })}>
           <Logo />
           <div>
-            <p className="font-[family-name:var(--font-display)] text-xl font-bold leading-none">Kervan</p>
+            <p className="font-[family-name:var(--font-display)] text-xl font-bold leading-none">Clearport</p>
             <p className="text-xs text-ink-500">{t("app.tagline")}</p>
           </div>
         </button>

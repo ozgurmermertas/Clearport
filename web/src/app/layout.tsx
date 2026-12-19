@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Kervan: KOBİ'ler için taşınabilir ticari itibar",
+  title: "Clearport: trade with strangers, carry your reputation",
   description:
-    "Escrow'lu sınır ötesi ticaret, AI belge kontrolü ve Stellar üzerinde zincir üstü ticari itibar.",
+    "Milestone escrow for cross-border SME trade on Stellar, with AI document checks and an on-chain trade reputation.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

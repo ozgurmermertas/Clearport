@@ -144,7 +144,7 @@ export function DealView({
         {
           signer: roles.buyer,
           engagementId: deal.engagementId,
-          title: `Kervan ${order.proformaNo}`,
+          title: `Clearport ${order.proformaNo}`,
           description: `${order.quantity} ${order.unit} ${order.product} | ${order.seller} -> ${order.buyer}`,
           roles: {
             approver: roles.buyer,

@@ -1,85 +1,86 @@
-# Kervan: Kurulum ve demo rehberi (Windows)
+# Clearport: Kurulum ve demo rehberi (Windows)
 
-Rust kontratı derlemek için **WSL (Ubuntu)** öneriyorum; Windows'a doğrudan Rust kurmak Visual Studio Build Tools ister. Solana/Anchor için WSL kurduysan aynısını kullanabilirsin. Web uygulaması hem WSL'de hem Windows'ta çalışır.
+Bu rehber projenin Windows'ta (cmd) sıfırdan çalıştırılmasını anlatır. Proje klasörünün yolunda Türkçe karakter veya OneDrive olmamalı; bu yüzden `C:\kervan` kullanıyoruz.
 
 ## 0. Gerekenler
 
 - Node.js 20+ (`node -v`)
-- Rust (`rustup`, `cargo`)
-- Chrome + **Freighter** eklentisi, ayarlardan ağ: **Testnet**
-- Trustless Work testnet API anahtarı
+- Rust: `rustup` (Windows için `x86_64-pc-windows-gnu`)
+- Stellar CLI v30+: `winget install --id Stellar.StellarCLI`
+- Chrome + bir Stellar cüzdanı (xBull önerilir). Sadece "Kendi cüzdanımla" modu için gerekir; hızlı demoda cüzdan gerekmez.
+- Trustless Work API anahtarı (dev ortamı)
 
 ## 1. Kontrat: test ve derleme
 
-```bash
-cd kervan/contracts/passport
+```bat
+cd C:\kervan\contracts\passport
+set PATH=%USERPROFILE%\.cargo\bin;%PATH%
 rustup target add wasm32v1-none
-cargo test                                      # 6 test geçmeli
-cargo build --target wasm32v1-none --release
-# çıktı: target/wasm32v1-none/release/kervan_passport.wasm
+cargo test
+stellar contract build
 ```
+
+`cargo test` 6 test geçmeli. Çıktı: `target\wasm32v1-none\release\clearport_passport.wasm`
 
 ## 2. Trustless Work API anahtarı
 
-1. https://dapp.trustlesswork.com adresine Freighter ile bağlan.
-2. Profilini doldur (kullanım amacı zorunlu).
-3. Settings > API Keys > **Testnet** > anahtar iste. **Anahtar bir kez gösterilir, hemen kopyala.**
+1. https://dapp.trustlesswork.com adresine cüzdanla bağlan.
+2. Profilini doldur (kullanım amacı zorunlu, kimlik numarası gerekmez).
+3. Settings > API Keys > anahtar iste. **Anahtar bir kez gösterilir.** Sohbete değil, doğrudan `.env.local` dosyasına yapıştır.
 
 ## 3. Web uygulaması
 
-```bash
-cd kervan/web
+```bat
+cd C:\kervan\web
 npm install
-cp .env.example .env.local
-# .env.local içinde TRUSTLESS_WORK_API_KEY= satırını doldur
-npm run setup:testnet -- ../contracts/passport/target/wasm32v1-none/release/kervan_passport.wasm
+copy .env.example .env.local
 ```
 
-Bu betik:
-- platform hesabını açar ve Friendbot ile fonlar,
-- platform hesabına USDC trustline ekler,
-- Pasaport kontratını yükleyip başlatır,
-- `PLATFORM_SECRET_KEY` ve `PASSPORT_CONTRACT_ID` değerlerini `.env.local`'e yazar.
+`.env.local` içinde `TRUSTLESS_WORK_API_KEY=` satırını doldur, sonra:
 
-İsteğe bağlı: `ANTHROPIC_API_KEY` eklersen Belge Ajanı belgeleri Claude ile okur. Eklemezsen kural tabanlı okuma çalışır; demo belgeleri bununla sorunsuz okunur.
-
-```bash
+```bat
+npm run setup:testnet -- ../contracts/passport/target/wasm32v1-none/release/clearport_passport.wasm
 npm run dev
-# http://localhost:3000
 ```
 
-Ana sayfadaki rozetlerden "Trustless Work escrow" ve "Pasaport kontratı" yeşil olmalı.
+Kurulum betiği platform hesabını açıp fonlar, USDC trustline ekler, Ticaret Pasaportu kontratını yükleyip başlatır ve `PLATFORM_SECRET_KEY` ile `PASSPORT_CONTRACT_ID` değerlerini `.env.local`'e yazar. **`.env.local` asla GitHub'a gönderilmez** (`.gitignore` içinde).
 
-## 4. Freighter cüzdanını hazırla
+Kontratı zaten kurduysan bu adımı tekrar çalıştırmana gerek yok; `.env.local`'deki değerler yeterli.
 
-1. Freighter > ayarlar > ağ: **Testnet**.
-2. Hesabı fonla: Freighter'daki "Fund with Friendbot" butonu ya da `https://friendbot.stellar.org/?addr=G...`.
-3. USDC trustline ekle: Freighter > Manage assets > Add asset > `USDC` / `GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5`.
-4. Test USDC al: https://faucet.circle.com > Stellar Testnet > adresini gir.
+Tarayıcıda http://localhost:3000 aç. Ana sayfadaki rozetlerden "Trustless Work escrow" ve "Ticaret Pasaportu (Soroban)" yeşil olmalı.
 
-Varsayılan ölçek (1/1000) ile demo siparişi escrow'a **6,45 USDC** olarak kilitlenir.
+İsteğe bağlı: `ANTHROPIC_API_KEY` eklersen Belge Ajanı serbest biçimli belgeleri Claude ile okur. Eklemezsen kural tabanlı okuma çalışır; demo belgeleri bununla sorunsuz okunur.
 
-## 5. Demo akışı (video için)
+## 4. Hızlı demo (önerilen, cüzdan gerektirmez)
 
-1. **Freighter'ı bağla** → **Yeni sipariş başlat** → **Demo proformayı kullan**.
-2. "Tek cüzdanla demo" açık kalsın → **Satıcının Pasaportunu oku** (yeni hesapta 0 puan, %10 peşin).
-3. **Siparişi oluştur** → **Escrow'u oluştur** (Freighter imza) → **6,45 USDC kilitle**.
-4. Üretim: **Demo üretim raporu** → onay önerilir → **Kanıtla işaretle** → **Onayla** → **Ödemeyi serbest bırak** → **Tedarikçiye yerel parayla öde**.
-5. Sevkiyat: önce **Hatalı konşimentoyla**. Ajan 2.800/3.000 farkını yakalar ve işaretleme kilitlenir. *(Videonun en önemli anı.)*
-6. **Doğru belge seti** → onay önerilir → işaretle → onayla → serbest bırak → öde.
-7. **Ticareti Pasaport'a yaz**. Puan 0'dan 520'ye çıkar, seviye "Gümüş" olur. Sonraki siparişte peşin oran %20'ye yükselir: yeni bir sipariş açıp bunu göster.
+1. **Ana sayfa → Demo hesaplarını hazırla.** Alıcı ve satıcı için iki test hesabı fonlanır, USDC trustline açılır ve alıcıya test USDC alınır (20-40 sn).
+2. **Hızlı demoyu başlat → Demo proformayı kullan → Siparişi oluştur.** Satıcının Pasaportu "Yeni" olduğu için üretimde %10 serbest bırakılır.
+3. **Görünüm: Alıcı.** Escrow'u oluştur → 6,45 USDC kilitle. İstersen **Satıcıyı davet et** ile linki alıp gizli pencerede aç (satıcı görünümü).
+4. **Görünüm: Satıcı.** Üretim: **Demo üretim raporu** → **Kanıtla işaretle**. **Görünüm: Alıcı** → Onayla → Ödemeyi serbest bırak.
+5. **Satıcı:** Sevkiyat için önce **Hatalı konşimentoyla**. Ajan 2.800/3.000 farkını yakalar ve işaretleme kilitlenir *(videonun en önemli anı)*. Sonra **Doğru belge seti** → işaretle. **Alıcı:** onayla → serbest bırak.
+6. **Satıcı:** **Tedarikçiye yerel parayla öde** (Fystack → Gaian simülasyonu).
+7. **Ticareti Pasaport'a yaz.** Puan 0'dan 520'ye çıkar, seviye "Gümüş" olur. Yeni bir sipariş açınca üretimde artık %20 serbest bırakıldığını göster.
+8. **Pasaport** sekmesi → **Demo satıcı**: sicil herkes tarafından okunabilir.
+
+Sağ üstteki **TR | EN** düğmesi tüm arayüzü İngilizceye çevirir (video için İngilizce önerilir).
+
+## 5. Kendi cüzdanınla (isteğe bağlı)
+
+1. xBull'u kur, ağı Testnet yap. Ayarlar > Lock settings'ten kilitlenme süresini uzat (her imzada şifre sormasın).
+2. Sitede **Cüzdanı bağla**. Cüzdan panelinde sırayla: Friendbot ile XLM al → **USDC trustline ekle** → **XLM → 20 USDC çevir** (testnet borsası; Circle faucet'inde artık Stellar yok).
+3. **Kendi cüzdanımla başla.** "Tek cüzdan" açıkken alıcı ve satıcı rolleri senin adresin olur; her adımı cüzdanda imzalarsın.
 
 ## Sık karşılaşılan hatalar
 
 | Hata | Çözüm |
 |---|---|
-| "Bu adımı G… imzalamalı" | Freighter'da doğru hesaba geç (iki cüzdanlı modda alıcı ve satıcı farklıdır). |
-| Fonlama başarısız | Cüzdanda USDC trustline ve yeterli test USDC var mı? |
-| Trustless Work 401/403 | API anahtarı **testnet** anahtarı mı? `.env.local`'i değiştirince `npm run dev`'i yeniden başlat. |
-| Tutar çok küçük hatası | `.env.local`'de `DEMO_SCALE=0.01` yap (bu durumda 64,5 USDC gerekir). |
-| Pasaport "Simülasyon hatası" | `PASSPORT_CONTRACT_ID` doğru mu? Kurulum betiğini tekrar çalıştır. |
+| Sayfa açılmıyor / "Module not found" | Terminalde Ctrl+C, `npm install`, sonra `npm run dev`. |
+| "… must sign this step" | Cüzdanda doğru hesaba geç (alıcı ve satıcı farklı adreslerse). |
+| Fonlama başarısız | USDC trustline ve yeterli test USDC var mı? Demo modunda **Demo hesaplarını hazırla**'ya tekrar bas. |
+| Trustless Work 401/403 | API anahtarını kontrol et; `.env.local`'i değiştirince `npm run dev`'i yeniden başlat. |
+| Pasaport hatası | `PASSPORT_CONTRACT_ID` doğru mu? |
 
-## Teslimde neler gerçek, neler simülasyon
+## Neler gerçek, neler simülasyon
 
-- **Gerçek (testnet):** Trustless Work escrow işlemleri, Pasaport kontratı, Belge Ajanı.
-- **Simülasyon:** Gaian ödeme çıkışı (Gaian'ın Stellar testnet'i yok) ve Fystack kural kontrolü. Arayüzde açıkça etiketli.
+- **Gerçek (testnet):** Trustless Work escrow işlemleri, Ticaret Pasaportu kontratı, Belge Ajanı, USDC trustline ve DEX takası.
+- **Simülasyon:** Gaian ödeme çıkışı ve Fystack kural kontrolü. Arayüzde açıkça etiketli.

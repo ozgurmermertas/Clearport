@@ -9,11 +9,11 @@ use soroban_sdk::{
 
 const USDC: i128 = 10_000_000;
 
-fn setup() -> (Env, KervanPassportClient<'static>, Address) {
+fn setup() -> (Env, TradePassportClient<'static>, Address) {
     let env = Env::default();
     env.mock_all_auths();
-    let id = env.register(KervanPassport, ());
-    let client = KervanPassportClient::new(&env, &id);
+    let id = env.register(TradePassport, ());
+    let client = TradePassportClient::new(&env, &id);
     let admin = Address::generate(&env);
     let recorder = Address::generate(&env);
     client.initialize(&admin);

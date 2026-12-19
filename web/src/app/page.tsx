@@ -1,5 +1,5 @@
-import { KervanApp } from "@/components/KervanApp";
+import { ClearportApp } from "@/components/ClearportApp";
 
 export default function Page() {
-  return <KervanApp />;
+  return <ClearportApp />;
 }

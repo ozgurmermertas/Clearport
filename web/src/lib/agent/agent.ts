@@ -179,7 +179,7 @@ export async function checkDocuments(
   const verdictText =
     verdict === "stop" ? M.verdictStop(critical) : verdict === "review" ? M.verdictReview(warnings) : M.verdictOk();
   const docsHash = combinedHash(docs.map((d) => d.sha256));
-  const evidence = `kervan:v1|${mode}|docs=${docsHash}|${verdict}`;
+  const evidence = `clearport:v1|${mode}|docs=${docsHash}|${verdict}`;
   return {
     mode,
     verdict,

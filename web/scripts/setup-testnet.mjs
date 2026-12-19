@@ -1,11 +1,11 @@
-// Kervan testnet kurulumu (tek komut):
+// Clearport testnet kurulumu (tek komut):
 //   1) Platform hesabı oluşturur ve Friendbot ile fonlar (yoksa)
 //   2) Platform hesabına USDC trustline açar (platform ücreti için)
 //   3) Pasaport kontratının WASM'ını yükler, kontratı oluşturur, initialize + set_recorder çağırır
 //   4) PLATFORM_SECRET_KEY ve PASSPORT_CONTRACT_ID değerlerini .env.local'e yazar
 //
 // Kullanım (web klasöründe):
-//   node scripts/setup-testnet.mjs ../contracts/passport/target/wasm32v1-none/release/kervan_passport.wasm
+//   node scripts/setup-testnet.mjs ../contracts/passport/target/wasm32v1-none/release/clearport_passport.wasm
 //
 // Önce kontratı derleyin:  cd ../contracts/passport && cargo build --target wasm32v1-none --release
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
@@ -113,7 +113,7 @@ async function main() {
     if (!wasmPath || !existsSync(wasmPath)) {
       throw new Error(
         "WASM dosyası bulunamadı. Önce kontratı derleyin ve yolunu verin:\n" +
-          "  node scripts/setup-testnet.mjs ../contracts/passport/target/wasm32v1-none/release/kervan_passport.wasm",
+          "  node scripts/setup-testnet.mjs ../contracts/passport/target/wasm32v1-none/release/clearport_passport.wasm",
       );
     }
     const wasm = readFileSync(wasmPath);
@@ -126,7 +126,7 @@ async function main() {
         Operation.createCustomContract({
           address: new Address(kp.publicKey()),
           wasmHash,
-          salt: createHash("sha256").update(`kervan-passport-${Date.now()}`).digest(),
+          salt: createHash("sha256").update(`clearport-passport-${Date.now()}`).digest(),
         }),
         { soroban: true },
       ),

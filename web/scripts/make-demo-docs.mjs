@@ -43,7 +43,7 @@ async function makePdf(fileName, title, rows, footer) {
       y -= 13;
     }
   }
-  page.drawText("Demo document generated for the Kervan prototype. All parties are fictional.", {
+  page.drawText("Demo document generated for the Clearport prototype. All parties are fictional.", {
     x: 50,
     y: 40,
     size: 8,
@@ -76,7 +76,7 @@ await makePdf("proforma.pdf", "PROFORMA INVOICE", [
   ["Port of Loading", POL],
   ["Port of Discharge", POD],
   ["Latest Shipment Date", "2026-12-28"],
-  ["Payment Terms", "Milestone escrow via Kervan (production + shipment)"],
+  ["Payment Terms", "Milestone escrow via Clearport (production + shipment)"],
 ], [`Seller address: ${SELLER_ADDR}`, `Buyer address: ${BUYER_ADDR}`]);
 
 await makePdf("production-report.pdf", "PRODUCTION COMPLETION REPORT", [

@@ -108,7 +108,7 @@ export function NewDeal({
       sellerTierBefore: tierLabel,
       upfrontBps,
       scale,
-      engagementId: `KRV-${order.proformaNo}-${Date.now().toString(36).slice(-5)}`,
+      engagementId: `CLP-${order.proformaNo}-${Date.now().toString(36).slice(-5)}`,
       milestones: [
         {
           key: "production",

@@ -1,7 +1,7 @@
 #![no_std]
-//! Kervan Pasaportu: KOBİ'ler için taşınabilir, zincir üstü ticari itibar.
+//! Trade Passport (Clearport): KOBİ'ler için taşınabilir, zincir üstü ticari itibar.
 //!
-//! Her escrow'lu ticaret tamamlandığında yetkili bir kaydedici (Kervan platformu)
+//! Her escrow'lu ticaret tamamlandığında yetkili bir kaydedici (Clearport platformu)
 //! ticareti buraya yazar. Kayıt alıcı ve satıcının profillerini günceller.
 //! Tutarın kendisi saklanmaz, yalnızca tutar aralığı (bucket) saklanır.
 //! Herhangi bir platform, alıcı veya kredi veren bu sicili okuyabilir.
@@ -80,10 +80,10 @@ pub struct TradeRecorded {
 }
 
 #[contract]
-pub struct KervanPassport;
+pub struct TradePassport;
 
 #[contractimpl]
-impl KervanPassport {
+impl TradePassport {
     /// Kontratı bir yönetici adresiyle başlatır.
     pub fn initialize(env: Env, admin: Address) -> Result<(), Error> {
         if env.storage().instance().has(&DataKey::Admin) {
@@ -95,7 +95,7 @@ impl KervanPassport {
         Ok(())
     }
 
-    /// Yönetici, ticaret yazabilecek bir kaydedici (ör. Kervan platform adresi) ekler.
+    /// Yönetici, ticaret yazabilecek bir kaydedici (ör. Clearport platform adresi) ekler.
     pub fn set_recorder(env: Env, recorder: Address, allowed: bool) -> Result<(), Error> {
         let admin = Self::admin(&env)?;
         admin.require_auth();

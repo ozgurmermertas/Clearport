@@ -12,7 +12,7 @@ import {
 } from "@stellar/stellar-sdk";
 import { config, platformKeypair } from "./config";
 
-/** Kervan Pasaportu Soroban kontratı için sunucu tarafı istemci. */
+/** Trade Passport Soroban kontratı için sunucu tarafı istemci. */
 
 export type Profile = {
   trades: number;
