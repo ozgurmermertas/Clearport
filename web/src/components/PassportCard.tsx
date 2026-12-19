@@ -51,7 +51,8 @@ export function PassportCard({
   title?: string;
   previousScore?: number;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const pct = (n: number) => (lang === "en" ? `${n}%` : `%${n}`);
   const p = view.profile;
   const onTimeRate = p.trades ? Math.round((p.onTime / p.trades) * 100) : 0;
   const delta = previousScore !== undefined ? view.score - previousScore : 0;
@@ -72,9 +73,9 @@ export function PassportCard({
       </div>
       <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
         <Stat label={t("pp.trades")} value={p.trades} />
-        <Stat label={t("pp.onTime")} value={p.trades ? `%${onTimeRate}` : "—"} />
+        <Stat label={t("pp.onTime")} value={p.trades ? pct(onTimeRate) : "—"} />
         <Stat label={t("pp.disputes")} value={p.disputes} />
-        <Stat label={t("pp.upfront")} value={`%${Math.max(view.upfrontBps, 1000) / 100}`} />
+        <Stat label={t("pp.upfront")} value={pct(Math.max(view.upfrontBps, 1000) / 100)} />
       </dl>
       {p.trades === 0 && <p className="mt-3 text-xs text-ink-500">{t("pp.noRecord")}</p>}
     </div>
