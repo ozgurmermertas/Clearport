@@ -22,6 +22,8 @@ export const config = {
   platformSecret: env("PLATFORM_SECRET_KEY"),
   passportId: env("PASSPORT_CONTRACT_ID"),
   demoScale: Number(env("DEMO_SCALE", "0.001")) || 0.001,
+  /** Demo hesap çifti. Değiştirmek, sicili temiz yeni bir alıcı/satıcı çifti üretir. */
+  demoAccountSet: env("DEMO_ACCOUNT_SET"),
   anthropicKey: env("ANTHROPIC_API_KEY"),
   anthropicModel: env("ANTHROPIC_MODEL", "claude-sonnet-5-5"),
 };
@@ -42,7 +44,8 @@ export function platformKeypair(): Keypair | null {
  */
 export function demoKeypair(role: "buyer" | "seller"): Keypair | null {
   if (!config.platformSecret) return null;
-  const seed = createHash("sha256").update(`kervan-demo-${role}:${config.platformSecret}`).digest();
+  const set = config.demoAccountSet ? `-${config.demoAccountSet}` : "";
+  const seed = createHash("sha256").update(`kervan-demo-${role}${set}:${config.platformSecret}`).digest();
   return Keypair.fromRawEd25519Seed(seed);
 }
 

@@ -4,6 +4,8 @@
 
 Clearport lets two small businesses on different continents trade without a bank: the buyer's USDC is locked in a milestone escrow on Stellar, an AI Document Agent checks the shipping documents before any money moves, and every completed trade is written to the supplier's on-chain **Trade Passport**, a reputation record the company owns and takes anywhere.
 
+**Live demo: https://clearport-gamma.vercel.app** (Stellar testnet; press *Start the quick demo*, no wallet needed)
+
 > Built for **Build Your Bridge** (Stellar Chile × Stellar Türkiye × Rise In), December 2026.
 > Track: **Build Your Bridge**, category **Payments & Remittances**. Runs on **Stellar testnet** only.
 
@@ -139,7 +141,7 @@ Türkiye's central bank rules prohibit using crypto assets directly or indirectl
 
 ## Notes
 
-- Working name during development was *Kervan* (Turkish for caravan), which is why the repository is called `kervan`.
+- Working name during development was *Kervan* (Turkish for caravan).
 - All companies and documents in the demo are fictional. Testnet only; not audited; not financial or legal advice.
 
 ## License
