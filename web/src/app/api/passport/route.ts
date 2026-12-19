@@ -2,6 +2,9 @@ import type { NextRequest } from "next/server";
 import { StrKey } from "@stellar/stellar-sdk";
 import { readPassport, recordTrade, tierName } from "@/lib/server/passport";
 
+/** Zincir işlemleri birkaç saniye sürebilir; barındırmada (Vercel) zaman aşımını uzatır. */
+export const maxDuration = 60;
+
 export async function GET(request: NextRequest) {
   const address = request.nextUrl.searchParams.get("address") ?? "";
   if (!StrKey.isValidEd25519PublicKey(address)) {

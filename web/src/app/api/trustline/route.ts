@@ -3,6 +3,9 @@ import { Asset, StrKey, TransactionBuilder, type Transaction } from "@stellar/st
 import { config } from "@/lib/server/config";
 import { accountStatus, buildClassic, submitAndWait, swapOp, trustlineOp } from "@/lib/server/stellar";
 
+/** Zincir işlemleri birkaç saniye sürebilir; barındırmada (Vercel) zaman aşımını uzatır. */
+export const maxDuration = 60;
+
 /**
  * Cüzdan yardımcısı (cüzdanla imzalama modu):
  *  GET  ?address=G...                  -> XLM / USDC bakiyesi ve trustline durumu

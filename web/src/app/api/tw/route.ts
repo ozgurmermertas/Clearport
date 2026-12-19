@@ -1,5 +1,8 @@
 import { twCall, TW_ACTIONS } from "@/lib/server/tw";
 
+/** Zincir işlemleri birkaç saniye sürebilir; barındırmada (Vercel) zaman aşımını uzatır. */
+export const maxDuration = 60;
+
 /**
  * Trustless Work REST API için sunucu tarafı köprü (cüzdanla imzalama modu).
  * API anahtarı tarayıcıya gitmez. Escrow işlemleri imzasız XDR döndürür;
